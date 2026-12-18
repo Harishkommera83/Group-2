@@ -1,0 +1,10 @@
+{
+  "name": "APPSC Group 2 Bilingual Practice & Audio Briefing",
+  "short_name": "APPSC Group 2",
+  "description": "100 PYQ & Model MCQs (+1/-0.33) + 0.95x Audio Briefing in Telugu and English.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#1e3a8a",
+  "orientation": "portrait"
+}
