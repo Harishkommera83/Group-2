@@ -699,6 +699,30 @@
       renderAudioView();
     };
 
+    // Auto-load daily GitHub Actions update (6:00 AM IST) when available
+    fetch('./data/daily_content.json', { cache: 'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (!data) return;
+        if (data.updated_date) {
+          const b = document.getElementById('hdrBadge');
+          if (b) b.textContent += ` • Updated ${data.updated_date}`;
+        }
+        if (Array.isArray(data.audio_te) && data.audio_te.length) AUDIO_DATA.te = data.audio_te;
+        if (Array.isArray(data.audio_en) && data.audio_en.length) AUDIO_DATA.en = data.audio_en;
+        if (Array.isArray(data.daily_questions) && data.daily_questions.length) {
+          const existingIds = new Set(BANK.map(x => x.id));
+          data.daily_questions.forEach((q, i) => {
+            const qCopy = { ...q, id: existingIds.has(q.id) ? 1000 + i : q.id };
+            BANK.unshift(qCopy);
+          });
+          activeList = [...BANK];
+          renderAll();
+        }
+        if (currentMode === 'audio') renderAudioView();
+      })
+      .catch(() => {});
+
     // Init
     applyStaticText();
     startTimer();
