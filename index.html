@@ -42,7 +42,8 @@
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div class="flex flex-wrap items-center gap-1.5 mb-1.5"><span id="hdrDateBadge" class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-300/40 text-emerald-100">📅 Loading date...</span>
-            <button type="button" id="btnHeaderRefresh" class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/20 hover:bg-white/30 border border-white/30 text-white cursor-pointer transition">↻ రీఫ్రెష్</button><span id="hdrBadge" class="inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white/15 text-blue-100">
+            <button type="button" id="btnHeaderRefresh" class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/20 hover:bg-white/30 border border-white/30 text-white cursor-pointer transition">↻ రీఫ్రెష్</button>
+            <button type="button" id="btnApiKey" class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-blue-100 cursor-pointer transition">🔑 API Key</button><span id="hdrBadge" class="inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white/15 text-blue-100">
             APPSC Group 2 • 100 PYQ &amp; Model Bank
           </span>
           </div>
@@ -65,6 +66,26 @@
         </div>
       </div>
     </header>
+
+    <!-- Optional Gemini API Key Modal (matches UPSC app) -->
+    <div id="apiKeyModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 px-4">
+      <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200">
+        <div class="flex items-center justify-between mb-2">
+          <h3 id="apiModalTitle" class="text-base font-bold text-slate-900">🔑 Gemini API Key (Optional)</h3>
+          <button type="button" id="btnCloseApiModal" class="text-slate-500 hover:text-slate-800 text-sm font-bold cursor-pointer">✕</button>
+        </div>
+        <p id="apiModalDesc" class="text-xs text-slate-600 leading-relaxed mb-3">
+          Saved only on this phone. When set, tapping <strong>↻ Refresh</strong> generates brand-new tough APPSC Group 2 bilingual MCQs and live news audio directly on demand.
+        </p>
+        <input type="password" id="apiKeyInput" placeholder="AIza..." class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-blue-600" />
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="btnSaveApiKey" class="flex-1 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-bold cursor-pointer">Save &amp; Enable</button>
+          <button type="button" id="btnGenNow" class="flex-1 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold cursor-pointer">Generate Tough Set Now</button>
+          <button type="button" id="btnClearApiKey" class="px-3 py-2 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs font-semibold cursor-pointer">Clear</button>
+        </div>
+        <p id="apiModalStatus" class="text-[11px] font-semibold text-slate-600 mt-2.5"></p>
+      </div>
+    </div>
 
     <!-- Primary Mode Switcher -->
     <div class="grid grid-cols-2 gap-2 mb-4" role="tablist">
@@ -841,6 +862,132 @@
 
     const _rbEl = document.getElementById("btnHeaderRefresh");
     if (_rbEl) _rbEl.addEventListener("click", () => refreshLatestContent(true));
+
+    function getStoredApiKey() {
+      try { return (localStorage.getItem("appsc_g2_gemini_key") || "").trim(); } catch (e) { return ""; }
+    }
+    function setStoredApiKey(val) {
+      try {
+        if (val) localStorage.setItem("appsc_g2_gemini_key", val.trim());
+        else localStorage.removeItem("appsc_g2_gemini_key");
+      } catch (e) {}
+    }
+
+    async function generateFreshOnDevice() {
+      const key = getStoredApiKey();
+      const toast = document.getElementById("refreshToast");
+      const status = document.getElementById("apiModalStatus");
+      const showMsg = (m, ok) => {
+        if (toast) {
+          toast.textContent = m;
+          toast.className = ok ? "text-[11px] font-semibold text-emerald-200 mt-1" : "text-[11px] font-semibold text-amber-200 mt-1";
+          setTimeout(() => toast.classList.add("hidden"), 5000);
+        }
+        if (status) status.textContent = m;
+      };
+      if (!key) return false;
+
+      const todayIso = getTodayIST();
+      showMsg(lang === "te" ? "కొత్త కఠినమైన APPSC Group 2 ప్రశ్నలు & ఆడియో రూపొందిస్తున్నాము..." : "Generating fresh tough APPSC Group 2 MCQs & news audio...", true);
+
+      const prompt = `You are a senior APPSC Group 2 paper-setter replicating the TOUGHNESS of the 2024 Prelims & 2025 Mains papers.
+Generate a JSON object ONLY (no markdown fences) for ${todayIso} containing:
+1) "daily_questions": EXACTLY 10 MODERATE-TO-HARD bilingual (Telugu "te" + English "en") APPSC Group 2 MCQs across Current Affairs, Indian/AP History (Satavahanas to Modern Andhra), Indian Constitution sub-clauses, Geography, Economy & AP Reorganisation Act 2014, Society, S&T/ISRO, and multi-step Mental Ability.
+   - Include multi-statement ("Consider the following statements..."), match-the-following, chronological ordering, Assertion-Reason, and close-distractor factual MCQs.
+   - ZERO meta questions about exam pattern or easy one-liners.
+   - Vary "ans" (0-3) evenly. Include sharp explanations in both Telugu and English.
+2) "audio_te" and "audio_en": 3 concise, dense modules (Latest News, Static Core Concept, Factual Traps/Mental Ability Shortcut) starting directly with concepts (ZERO greetings).
+
+Return EXACT JSON:
+{
+  "updated_date": "${todayIso}",
+  "audio_te": [{"title": "1. ...", "text": "..."}],
+  "audio_en": [{"title": "1. ...", "text": "..."}],
+  "daily_questions": [
+    {
+      "id": ${Date.now()},
+      "stage": "prelims",
+      "subject": "ca",
+      "type": "PYQ",
+      "ans": 0,
+      "en": {"q": "...", "options": ["A","B","C","D"], "exp": "..."},
+      "te": {"q": "...", "options": ["A","B","C","D"], "exp": "..."}
+    }
+  ]
+}`;
+
+      try {
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            tools: [{ google_search: {} }],
+            generationConfig: { temperature: 0.6 }
+          })
+        });
+        if (!resp.ok) throw new Error(`API ${resp.status}`);
+        const body = await resp.json();
+        let text = (body?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+        if (text.startsWith("```")) text = text.replace(/^```(?:json)?\s*/i, "").replace(/```$/, "").trim();
+        const data = JSON.parse(text);
+        if (Array.isArray(data.daily_questions) && data.daily_questions.length) {
+          BANK.length = 0;
+          data.daily_questions.forEach((q, i) => BANK.push({ ...q, id: Date.now() + i }));
+          seenIds.clear();
+          contentUpdatedDate = data.updated_date || todayIso;
+          if (Array.isArray(data.audio_te) && data.audio_te.length) AUDIO_DATA.te = data.audio_te;
+          if (Array.isArray(data.audio_en) && data.audio_en.length) AUDIO_DATA.en = data.audio_en;
+          renderDateBadge();
+          buildSession(true);
+          if (currentMode === "audio") renderAudioView();
+          showMsg(lang === "te" ? `కొత్త ${data.daily_questions.length} కఠినమైన ప్రశ్నలు & ఆడియో సిద్ధం!` : `Loaded ${data.daily_questions.length} brand-new tough MCQs & audio!`, true);
+          return true;
+        }
+        throw new Error("Empty question list");
+      } catch (err) {
+        showMsg(lang === "te" ? `జనరేట్ విఫలమైంది (${err.message}). API key చెక్ చేయండి.` : `Generation failed (${err.message}). Check API key.`, false);
+        return false;
+      }
+    }
+
+    // Wire API Key modal controls
+    const apiModal = document.getElementById("apiKeyModal");
+    const apiInput = document.getElementById("apiKeyInput");
+    document.getElementById("btnApiKey")?.addEventListener("click", () => {
+      if (apiInput) apiInput.value = getStoredApiKey();
+      const hasKey = Boolean(getStoredApiKey());
+      const st = document.getElementById("apiModalStatus");
+      if (st) st.textContent = hasKey ? "API Key is saved on this device." : "No key saved yet (app still loads daily GitHub updates).";
+      apiModal?.classList.remove("hidden");
+    });
+    document.getElementById("btnCloseApiModal")?.addEventListener("click", () => apiModal?.classList.add("hidden"));
+    document.getElementById("btnSaveApiKey")?.addEventListener("click", () => {
+      setStoredApiKey(apiInput?.value || "");
+      const st = document.getElementById("apiModalStatus");
+      if (st) st.textContent = getStoredApiKey() ? "Saved! Tap Refresh anytime for brand-new tough questions." : "Cleared.";
+    });
+    document.getElementById("btnClearApiKey")?.addEventListener("click", () => {
+      setStoredApiKey("");
+      if (apiInput) apiInput.value = "";
+      const st = document.getElementById("apiModalStatus");
+      if (st) st.textContent = "API Key cleared.";
+    });
+    document.getElementById("btnGenNow")?.addEventListener("click", async () => {
+      if (apiInput?.value?.trim()) setStoredApiKey(apiInput.value.trim());
+      const ok = await generateFreshOnDevice();
+      if (ok) setTimeout(() => apiModal?.classList.add("hidden"), 900);
+    });
+
+    // Make manual Refresh button generate brand-new tough questions directly if API key is saved
+    const _origRefresh = refreshLatestContent;
+    refreshLatestContent = async function(isManual) {
+      if (isManual && getStoredApiKey()) {
+        const ok = await generateFreshOnDevice();
+        if (ok) return;
+      }
+      return _origRefresh(isManual);
+    };
 
     // Init
     applyStaticText();
