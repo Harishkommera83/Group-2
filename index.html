@@ -917,17 +917,49 @@ Return EXACT JSON:
 }`;
 
       try {
-        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            tools: [{ google_search: {} }],
-            generationConfig: { temperature: 0.6 }
-          })
-        });
-        if (!resp.ok) throw new Error(`API ${resp.status}`);
-        const body = await resp.json();
+        // Auto-discover active Flash model so retired model IDs never cause 404
+        let modelCandidates = [];
+        try {
+          const mr = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
+          if (mr.ok) {
+            const md = await mr.json();
+            const all = (md.models || [])
+              .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
+              .map(m => (m.name || "").replace(/^models\//, ""));
+            const flash = all.filter(n => n.includes("flash") && !n.includes("tts") && !n.includes("image") && !n.includes("audio") && !n.includes("2.5-flash-preview"));
+            flash.sort((a, b) => b.localeCompare(a));
+            modelCandidates = [...new Set([...flash.slice(0, 4), "gemini-2.5-flash-lite", "gemini-flash-latest"])];
+          }
+        } catch (e) {}
+        if (!modelCandidates.length) {
+          modelCandidates = ["gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.0-flash"];
+        }
+
+        let body = null;
+        let lastErr = "No working model found";
+        for (const modelName of modelCandidates) {
+          for (const useSearch of [true, false]) {
+            const payload = {
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { temperature: 0.6 }
+            };
+            if (useSearch) payload.tools = [{ google_search: {} }];
+            const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(key)}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            });
+            if (resp.ok) {
+              body = await resp.json();
+              break;
+            }
+            const errTxt = await resp.text().catch(() => "");
+            lastErr = `${modelName} HTTP ${resp.status}`;
+            if (resp.status === 404 || resp.status === 403 || resp.status === 401) break;
+          }
+          if (body) break;
+        }
+        if (!body) throw new Error(lastErr);
         let text = (body?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
         if (text.startsWith("```")) text = text.replace(/^```(?:json)?\s*/i, "").replace(/```$/, "").trim();
         const data = JSON.parse(text);
