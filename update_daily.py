@@ -7,7 +7,7 @@ DAY_SEED = int(TODAY_IST.replace("-", "")) * 1000
 
 MODEL_URL = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={API_KEY}"
 
-def call_gemini(prompt, use_search=False, temp=0.5):
+def call_gemini(prompt, use_search=False, temp=0.55):
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {"temperature": temp}
@@ -32,15 +32,14 @@ def fetch_audio_briefing():
 Rules:
 - Bilingual: provide EVERY module in BOTH Telugu ("te") and English ("en").
 - ZERO greetings or filler — start sentence 1 directly with exam concepts/facts.
-- Include ALL 7 modules mixing TODAY'S LATEST verified India/AP/International news AND deep static concepts:
+- Include ALL 7 modules mixing TODAY'S LATEST verified India/AP/International news AND deep static concepts (exam-grade precision: sub-clauses, committees, dates, figures, scheme limits, sections/schedules):
   1. Current Affairs (National, International & AP)
   2. Indian History & AP Social-Cultural History
   3. Indian Constitution & Polity
   4. India & AP Geography
   5. Indian & AP Economy + AP Reorganisation Act 2014
   6. Indian Society & Science-Technology (ISRO, Biotech, AI, Energy)
-  7. Mental Ability Shortcut & High-Yield Exam Traps
-- Make each module rich, detailed, and exam-focused (suitable for ~20+ min listening).
+  7. Mental Ability Shortcut & High-Yield Factual Traps
 
 Return EXACT JSON:
 {{
@@ -50,20 +49,29 @@ Return EXACT JSON:
     return call_gemini(prompt, use_search=True, temp=0.4)
 
 BATCHES = [
-    ("ca_geo", "12 Current Affairs (India, AP, International, ISRO, RBI/Economy) + 13 India & AP Geography (rivers, projects, soils, Eastern Ghats, ports, minerals)"),
-    ("history_ap", "12 Indian History (Ancient, Medieval, Modern) + 13 AP Social & Cultural History (Satavahanas, Ikshvakus, Chalukyas, Kakatiyas, Vijayanagara, Modern Andhra reforms, Rampa Rebellion, State Formation)"),
-    ("polity_econ", "13 Indian Constitution & Polity (Articles, Amendments, Writs, Constitutional Bodies, Landmark Cases) + 12 Indian & AP Economy & AP Reorganisation Act 2014 (sections, schedules, Polavaram, schemes, RBI, budget)"),
-    ("soc_st_mental", "8 Indian Society (welfare, tribes, caste, women, constitutional safeguards) + 9 Science & Technology (ISRO, defence, biotech, energy, AI) + 8 Mental Ability (series, percentages, ratios, coding, DI)")
+    ("ca_geo", "12 Current Affairs (India, AP, International, ISRO, RBI MPC, indices, summits, schemes with exact figures) + 13 India & AP Geography (drainage systems, tributaries left vs right, projects, soils, Eastern Ghats passes/peaks, mineral belts, ports, monsoon anomalies)"),
+    ("history_ap", "12 Indian History (Indus to 1947: land revenue systems, reform movements, acts, governors-general, committees, treaties) + 13 AP Social & Cultural History (Satavahanas, Ikshvakus, Eastern Chalukyas, Kakatiyas, Reddis, Vijayanagara administrative terms, inscriptions, poets, Rampa Rebellion, Andhra Mahasabha, State Formation)"),
+    ("polity_econ", "13 Indian Constitution & Polity (sub-clauses of Articles, Amendments, Writs scope, Constitutional vs Statutory bodies, Schedules, Landmark SC cases, Federalism) + 12 Indian & AP Economy & AP Reorganisation Act 2014 (specific sections/schedules, Polavaram, FY budget/survey metrics, monetary policy tools, committees, poverty/unemployment indicators)"),
+    ("soc_st_mental", "8 Indian Society (sociological theories, tribes/PVTGs, caste/class, social legislations with exact years, women/child welfare mechanisms) + 9 Science & Technology (ISRO orbits/payloads/cryogenics, defence missiles, biotech/CRISPR/mRNA, renewable/green hydrogen, AI/cyber) + 8 HARD Mental Ability (multi-step series, seating/blood relations, coding-decoding, compound interest, ratio-mixture, data sufficiency/DI)")
 ]
 
 def fetch_mcq_batch(batch_idx, focus_desc, start_id):
-    prompt = f"""Generate EXACTLY 25 fresh, authentic APPSC Group 2 Prelims & Mains bilingual MCQs for {TODAY_IST} in valid JSON ONLY (no markdown).
+    prompt = f"""You are a senior APPSC Group 2 paper-setter replicating the TOUGHNESS of the 2024 Prelims & 2025 Mains papers.
+Generate EXACTLY 25 MODERATE-TO-HARD, bilingual APPSC Group 2 MCQs for {TODAY_IST} in valid JSON ONLY (no markdown).
 Topic mix: {focus_desc}.
+
+MANDATORY DIFFICULTY & FORMAT MIX (NO EASY ONE-LINERS, NO SCHOOL-LEVEL TRIVIA):
+- ~35% Multi-Statement questions ("Consider the following statements: (1)... (2)... (3)... Which of the above is/are correct/incorrect?").
+- ~20% Match-the-Following or Identify the INCORRECT pair (use compact semicolon/newline-free text like "I-a, II-b, III-c, IV-d" inside options).
+- ~10% Chronological ordering questions ("Arrange in chronological order...").
+- ~10% Assertion (A) & Reason (R) questions.
+- ~25% Granular factual/analytical questions with CLOSE, PLAUSIBLE distractors (e.g., swapping adjacent years, articles, sections, left/right tributaries, age limits, committee heads).
+- For Mental Ability: multi-step reasoning, NO trivial questions like "average of 10,20,30,40,50".
+
 STRICT RULES:
 - ZERO meta questions about exam pattern, marks, or syllabus structure.
-- Authentic APPSC Group 2 PYQ/Model level (dates, articles, sections, schemes, dynasties, reasoning).
-- Every question MUST have BOTH English ("en") and Telugu ("te") with 4 options and concise explanation.
-- "ans" is integer 0, 1, 2, or 3.
+- Every question MUST have BOTH English ("en") and Telugu ("te") with 4 options and a sharp explanation naming WHY the distractors are wrong.
+- "ans" is integer 0, 1, 2, or 3 (vary across 0,1,2,3 evenly—do NOT always put answer at 1).
 - "stage" is one of: "prelims", "mains1", "mains2".
 - "subject" is one of: "ca", "history", "aphistory", "polity", "geography", "economy", "society", "st", "mental".
 - "type" is one of: "PYQ", "Model", "CA".
@@ -74,15 +82,15 @@ Return EXACT JSON array:
   {{
     "id": {start_id},
     "stage": "prelims",
-    "subject": "ca",
-    "type": "CA",
-    "ans": 0,
-    "en": {{"q": "...", "options": ["A", "B", "C", "D"], "exp": "..."}},
-    "te": {{"q": "...", "options": ["A", "B", "C", "D"], "exp": "..."}}
+    "subject": "polity",
+    "type": "PYQ",
+    "ans": 2,
+    "en": {{"q": "...", "options": ["...", "...", "...", "..."], "exp": "..."}},
+    "te": {{"q": "...", "options": ["...", "...", "...", "..."], "exp": "..."}}
   }}
 ]"""
     use_search = (batch_idx == 0)
-    return call_gemini(prompt, use_search=use_search, temp=0.6)
+    return call_gemini(prompt, use_search=use_search, temp=0.55)
 
 def main():
     if not API_KEY:
@@ -92,7 +100,7 @@ def main():
         audio = fetch_audio_briefing()
         all_qs = []
         for idx, (_, desc) in enumerate(BATCHES):
-            print(f"Generating batch {idx + 1}/4...")
+            print(f"Generating hard batch {idx + 1}/4...")
             batch = fetch_mcq_batch(idx, desc, DAY_SEED + idx * 25 + 1)
             if isinstance(batch, list):
                 all_qs.extend(batch)
@@ -107,7 +115,7 @@ def main():
         }
         with open(OUT_PATH, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
-        print(f"SUCCESS: Wrote {len(all_qs)} fresh bilingual MCQs and {len(data['audio_te'])} audio modules for {TODAY_IST}.")
+        print(f"SUCCESS: Wrote {len(all_qs)} hard APPSC-level MCQs and {len(data['audio_te'])} audio modules for {TODAY_IST}.")
         return 0
     except Exception as exc:
         print(f"Update failed safely (existing file kept): {exc}", file=sys.stderr)
