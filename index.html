@@ -877,108 +877,120 @@
       const key = getStoredApiKey();
       const toast = document.getElementById("refreshToast");
       const status = document.getElementById("apiModalStatus");
-      const showMsg = (m, ok) => {
+      const showMsg = (m, ok, keepOpen = false) => {
         if (toast) {
           toast.textContent = m;
           toast.className = ok ? "text-[11px] font-semibold text-emerald-200 mt-1" : "text-[11px] font-semibold text-amber-200 mt-1";
-          setTimeout(() => toast.classList.add("hidden"), 5000);
+          if (!keepOpen) setTimeout(() => toast.classList.add("hidden"), 5000);
         }
         if (status) status.textContent = m;
       };
       if (!key) return false;
 
       const todayIso = getTodayIST();
-      showMsg(lang === "te" ? "కొత్త కఠినమైన APPSC Group 2 ప్రశ్నలు & ఆడియో రూపొందిస్తున్నాము..." : "Generating fresh tough APPSC Group 2 MCQs & news audio...", true);
+      showMsg(lang === "te" ? "ఆక్టివ్ Gemini మోడల్ కనుగొంటున్నాము..." : "Finding active Gemini model...", true, true);
 
-      const prompt = `You are a senior APPSC Group 2 paper-setter replicating the TOUGHNESS of the 2024 Prelims & 2025 Mains papers.
-Generate a JSON object ONLY (no markdown fences) for ${todayIso} containing:
-1) "daily_questions": EXACTLY 10 MODERATE-TO-HARD bilingual (Telugu "te" + English "en") APPSC Group 2 MCQs across Current Affairs, Indian/AP History (Satavahanas to Modern Andhra), Indian Constitution sub-clauses, Geography, Economy & AP Reorganisation Act 2014, Society, S&T/ISRO, and multi-step Mental Ability.
-   - Include multi-statement ("Consider the following statements..."), match-the-following, chronological ordering, Assertion-Reason, and close-distractor factual MCQs.
-   - ZERO meta questions about exam pattern or easy one-liners.
-   - Vary "ans" (0-3) evenly. Include sharp explanations in both Telugu and English.
-2) "audio_te" and "audio_en": 3 concise, dense modules (Latest News, Static Core Concept, Factual Traps/Mental Ability Shortcut) starting directly with concepts (ZERO greetings).
-
-Return EXACT JSON:
-{
-  "updated_date": "${todayIso}",
-  "audio_te": [{"title": "1. ...", "text": "..."}],
-  "audio_en": [{"title": "1. ...", "text": "..."}],
-  "daily_questions": [
-    {
-      "id": ${Date.now()},
-      "stage": "prelims",
-      "subject": "ca",
-      "type": "PYQ",
-      "ans": 0,
-      "en": {"q": "...", "options": ["A","B","C","D"], "exp": "..."},
-      "te": {"q": "...", "options": ["A","B","C","D"], "exp": "..."}
-    }
-  ]
-}`;
-
+      // Auto-discover active Flash model so retired model IDs never cause 404
+      let modelCandidates = [];
       try {
-        // Auto-discover active Flash model so retired model IDs never cause 404
-        let modelCandidates = [];
-        try {
-          const mr = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
-          if (mr.ok) {
-            const md = await mr.json();
-            const all = (md.models || [])
-              .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
-              .map(m => (m.name || "").replace(/^models\//, ""));
-            const flash = all.filter(n => n.includes("flash") && !n.includes("tts") && !n.includes("image") && !n.includes("audio") && !n.includes("2.5-flash-preview"));
-            flash.sort((a, b) => b.localeCompare(a));
-            modelCandidates = [...new Set([...flash.slice(0, 4), "gemini-2.5-flash-lite", "gemini-flash-latest"])];
-          }
-        } catch (e) {}
-        if (!modelCandidates.length) {
-          modelCandidates = ["gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.0-flash"];
+        const mr = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
+        if (mr.ok) {
+          const md = await mr.json();
+          const all = (md.models || [])
+            .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
+            .map(m => (m.name || "").replace(/^models\//, ""));
+          const flash = all.filter(n => n.includes("flash") && !n.includes("tts") && !n.includes("image") && !n.includes("audio") && !n.includes("embedding"));
+          flash.sort((a, b) => b.localeCompare(a));
+          modelCandidates = [...new Set([...flash.slice(0, 4), "gemini-2.5-flash-lite", "gemini-flash-latest"])];
         }
+      } catch (e) {}
+      if (!modelCandidates.length) modelCandidates = ["gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.0-flash"];
 
-        let body = null;
+      async function callModel(promptText, useSearch) {
         let lastErr = "No working model found";
         for (const modelName of modelCandidates) {
-          for (const useSearch of [true, false]) {
-            const payload = {
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: { temperature: 0.6 }
-            };
-            if (useSearch) payload.tools = [{ google_search: {} }];
+          for (const trySearch of (useSearch ? [true, false] : [false])) {
+            const payload = { contents: [{ parts: [{ text: promptText }] }], generationConfig: { temperature: 0.6 } };
+            if (trySearch) payload.tools = [{ google_search: {} }];
             const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(key)}`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(payload)
             });
             if (resp.ok) {
-              body = await resp.json();
-              break;
+              const body = await resp.json();
+              let text = (body?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+              if (text.startsWith("```")) text = text.replace(/^```(?:json)?\s*/i, "").replace(/```$/, "").trim();
+              return JSON.parse(text);
             }
-            const errTxt = await resp.text().catch(() => "");
             lastErr = `${modelName} HTTP ${resp.status}`;
             if (resp.status === 404 || resp.status === 403 || resp.status === 401) break;
           }
-          if (body) break;
         }
-        if (!body) throw new Error(lastErr);
-        let text = (body?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
-        if (text.startsWith("```")) text = text.replace(/^```(?:json)?\s*/i, "").replace(/```$/, "").trim();
-        const data = JSON.parse(text);
-        if (Array.isArray(data.daily_questions) && data.daily_questions.length) {
-          BANK.length = 0;
-          data.daily_questions.forEach((q, i) => BANK.push({ ...q, id: Date.now() + i }));
-          seenIds.clear();
-          contentUpdatedDate = data.updated_date || todayIso;
-          if (Array.isArray(data.audio_te) && data.audio_te.length) AUDIO_DATA.te = data.audio_te;
-          if (Array.isArray(data.audio_en) && data.audio_en.length) AUDIO_DATA.en = data.audio_en;
-          renderDateBadge();
-          buildSession(true);
+        throw new Error(lastErr);
+      }
+
+      const batches = [
+        "12 Current Affairs (India, AP, International, ISRO, RBI MPC, indices, schemes with exact figures) + 13 India & AP Geography (tributaries left vs right, projects, soils, Eastern Ghats peaks/passes, mineral belts, ports)",
+        "12 Indian History (Indus to 1947: revenue systems, reforms, acts, treaties, committees) + 13 AP Social & Cultural History (Satavahanas, Ikshvakus, Chalukyas, Kakatiyas, Reddis, Vijayanagara terms, inscriptions, Rampa Rebellion, State Formation)",
+        "13 Indian Constitution & Polity (sub-clauses of Articles, Amendments, Writs, Constitutional vs Statutory bodies, Schedules, Landmark SC cases) + 12 Indian & AP Economy & AP Reorganisation Act 2014 (sections, schedules, Polavaram, schemes, RBI, budget)",
+        "8 Indian Society (tribes/PVTGs, sociological theories, social legislations with exact years) + 9 Science & Technology (ISRO orbits/cryogenics, defence, biotech/CRISPR, green hydrogen, AI) + 8 HARD Mental Ability (multi-step series, seating/blood relations, CI, ratio-mixture, DI)"
+      ];
+
+      try {
+        const collected = [];
+        for (let b = 0; b < batches.length; b++) {
+          showMsg(
+            lang === "te"
+              ? `కఠినమైన ప్రశ్నలు బ్యాచ్ ${b + 1}/4 (${collected.length}/100) లోడ్ అవుతున్నాయి...`
+              : `Generating tough PYQ-level batch ${b + 1}/4 (${collected.length}/100)...`,
+            true,
+            true
+          );
+          const batchPrompt = `You are a senior APPSC Group 2 paper-setter replicating the TOUGHNESS of the 2024 Prelims & 2025 Mains papers.
+Generate EXACTLY 25 MODERATE-TO-HARD bilingual (Telugu "te" + English "en") APPSC Group 2 MCQs for ${todayIso} in valid JSON array ONLY (no markdown).
+Topic mix: ${batches[b]}.
+STRICT RULES:
+- ~35% Multi-Statement ("Consider the following statements: (1)... (2)... (3)..."), ~20% Match-the-Following / Incorrect Pair, ~10% Chronological Order, ~10% Assertion-Reason, ~25% Granular factual with close distractors.
+- ZERO meta questions about exam pattern or trivial one-liners.
+- Vary "ans" (0-3) evenly. Include sharp bilingual explanations.
+- Sequential integer IDs starting at ${Date.now() + b * 100}.
+Format: [{"id":1,"stage":"prelims","subject":"ca","type":"PYQ","ans":0,"en":{"q":"...","options":["A","B","C","D"],"exp":"..."},"te":{"q":"...","options":["A","B","C","D"],"exp":"..."}}]`;
+          const arr = await callModel(batchPrompt, b === 0);
+          if (Array.isArray(arr)) {
+            arr.forEach((q, idx) => collected.push({ ...q, id: Date.now() + b * 100 + idx }));
+          }
+          // Update BANK progressively so user sees new questions right away
+          if (collected.length > 0) {
+            BANK.length = 0;
+            collected.forEach(q => BANK.push(q));
+            seenIds.clear();
+            contentUpdatedDate = todayIso;
+            renderDateBadge();
+            buildSession(true);
+          }
+        }
+
+        // Also refresh audio briefing modules
+        try {
+          showMsg(lang === "te" ? "ఆడియో బ్రీఫింగ్ అప్‌డేట్ అవుతోంది..." : "Updating 7-module audio briefing...", true, true);
+          const audPrompt = `Generate today's APPSC Group 2 bilingual audio briefing for ${todayIso} in valid JSON ONLY (no markdown). ZERO greetings—start sentence 1 directly with exam facts. Include 7 modules mixing latest news & deep static concepts. Schema: {"audio_te":[{"title":"1. ...","text":"..."}],"audio_en":[{"title":"1. ...","text":"..."}]}`;
+          const aud = await callModel(audPrompt, true);
+          if (Array.isArray(aud?.audio_te) && aud.audio_te.length) AUDIO_DATA.te = aud.audio_te;
+          if (Array.isArray(aud?.audio_en) && aud.audio_en.length) AUDIO_DATA.en = aud.audio_en;
           if (currentMode === "audio") renderAudioView();
-          showMsg(lang === "te" ? `కొత్త ${data.daily_questions.length} కఠినమైన ప్రశ్నలు & ఆడియో సిద్ధం!` : `Loaded ${data.daily_questions.length} brand-new tough MCQs & audio!`, true);
-          return true;
-        }
-        throw new Error("Empty question list");
+        } catch (e) {}
+
+        showMsg(
+          lang === "te"
+            ? `మొత్తం ${collected.length} కఠినమైన PYQ-స్థాయి ప్రశ్నలు & ఆడియో సిద్ధం!`
+            : `Loaded ${collected.length} brand-new tough PYQ-level MCQs & audio!`,
+          true,
+          false
+        );
+        return collected.length > 0;
       } catch (err) {
-        showMsg(lang === "te" ? `జనరేట్ విఫలమైంది (${err.message}). API key చెక్ చేయండి.` : `Generation failed (${err.message}). Check API key.`, false);
+        showMsg(lang === "te" ? `జనరేట్ విఫలమైంది (${err.message}).` : `Generation failed (${err.message}).`, false, false);
         return false;
       }
     }
