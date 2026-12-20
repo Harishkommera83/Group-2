@@ -352,6 +352,7 @@
     }
 
     let contentUpdatedDate = null; // YYYY-MM-DD from daily_content.json when loaded
+    let contentUpdatedSlot = ''; // AM or PM
 
     function formatDisplayDate(isoStr) {
       const d = isoStr ? new Date(isoStr + "T00:00:00+05:30") : new Date();
@@ -767,29 +768,86 @@
       renderAudioView();
     };
 
-    // Auto-load daily GitHub Actions update (6:00 AM IST) when available
-    fetch('./data/daily_content.json', { cache: 'no-store' })
-      .then(r => r.ok ? r.json() : null)
-      .then(data => {
-        if (!data) return;
-        if (data.updated_date) {
-          contentUpdatedDate = data.updated_date;
-          renderDateBadge();
+    const CACHE_CONTENT_KEY = "appsc_g2_cached_content_v1";
+
+    function saveCachedContent(payload) {
+      try {
+        localStorage.setItem(CACHE_CONTENT_KEY, JSON.stringify(payload));
+      } catch (e) {}
+    }
+
+    function loadCachedContent() {
+      try {
+        const raw = localStorage.getItem(CACHE_CONTENT_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) { return null; }
+    }
+
+    function compareEdition(a, b) {
+      if (!a || !a.updated_date) return -1;
+      if (!b || !b.updated_date) return 1;
+      const ak = `${a.updated_date}_${a.updated_slot === "PM" ? "2" : "1"}_${a.generated_at || ""}`;
+      const bk = `${b.updated_date}_${b.updated_slot === "PM" ? "2" : "1"}_${b.generated_at || ""}`;
+      return ak.localeCompare(bk);
+    }
+
+    function applyContentPayload(data, rebuildQuiz) {
+      if (!data) return false;
+      let changed = false;
+      if (data.updated_date) {
+        contentUpdatedDate = data.updated_date;
+        contentUpdatedSlot = data.updated_slot || "";
+        changed = true;
+      }
+      if (Array.isArray(data.audio_te) && data.audio_te.length) {
+        AUDIO_DATA.te = data.audio_te;
+        changed = true;
+      }
+      if (Array.isArray(data.audio_en) && data.audio_en.length) {
+        AUDIO_DATA.en = data.audio_en;
+        changed = true;
+      }
+      if (Array.isArray(data.daily_questions) && data.daily_questions.length >= 20) {
+        BANK.length = 0;
+        data.daily_questions.forEach((q, i) => {
+          BANK.push({ ...q, id: q.id != null ? q.id : 10000 + i });
+        });
+        seenIds.clear();
+        changed = true;
+      } else if (Array.isArray(data.daily_questions) && data.daily_questions.length) {
+        const existingIds = new Set(BANK.map(x => x.id));
+        data.daily_questions.forEach((q, i) => {
+          const qId = q.id != null ? q.id : 1000 + i;
+          if (!existingIds.has(qId)) {
+            BANK.unshift({ ...q, id: qId });
+            existingIds.add(qId);
+            changed = true;
+          }
+        });
+      }
+      if (changed) {
+        renderDateBadge();
+        if (rebuildQuiz) buildSession(true);
+        if (currentMode === "audio") renderAudioView();
+      }
+      return changed;
+    }
+
+    function extractJsonSafe(text) {
+      let clean = (text || "").trim();
+      if (clean.startsWith("```")) {
+        clean = clean.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+      }
+      try { return JSON.parse(clean); } catch (e) {}
+      for (const [openCh, closeCh] of [["[", "]"], ["{", "}"]]) {
+        const st = clean.indexOf(openCh);
+        const en = clean.lastIndexOf(closeCh);
+        if (st !== -1 && en > st) {
+          try { return JSON.parse(clean.slice(st, en + 1)); } catch (e) {}
         }
-        if (Array.isArray(data.audio_te) && data.audio_te.length) AUDIO_DATA.te = data.audio_te;
-        if (Array.isArray(data.audio_en) && data.audio_en.length) AUDIO_DATA.en = data.audio_en;
-        if (Array.isArray(data.daily_questions) && data.daily_questions.length) {
-          const existingIds = new Set(BANK.map(x => x.id));
-          data.daily_questions.forEach((q, i) => {
-            const qCopy = { ...q, id: existingIds.has(q.id) ? 1000 + i : q.id };
-            BANK.unshift(qCopy);
-          });
-          activeList = [...BANK];
-          renderAll();
-        }
-        if (currentMode === 'audio') renderAudioView();
-      })
-      .catch(() => {});
+      }
+      throw new Error("Invalid JSON from model");
+    }
 
     async function refreshLatestContent(isManual) {
       const btn = document.getElementById("btnHeaderRefresh");
@@ -800,47 +858,42 @@
         toast.className = ok
           ? "text-[11px] font-semibold text-emerald-200 mt-1"
           : "text-[11px] font-semibold text-amber-200 mt-1";
-        setTimeout(() => toast.classList.add("hidden"), 4000);
+        setTimeout(() => toast.classList.add("hidden"), 4500);
       };
       if (btn) btn.disabled = true;
       if (isManual && btn) btn.textContent = lang === "te" ? "↻ లోడ్..." : "↻ Loading...";
       const ts = Date.now();
-      let data = null;
+      let remote = null;
+      // Check root daily_content.json FIRST (Harishkommera83/Group-2 layout)
       for (const url of [`./daily_content.json?t=${ts}`, `./data/daily_content.json?t=${ts}`]) {
         try {
           const r = await fetch(url, { cache: "no-store" });
-          if (r.ok) { data = await r.json(); break; }
+          if (r.ok) {
+            const parsed = await r.json();
+            if (parsed && (Array.isArray(parsed.daily_questions) && parsed.daily_questions.length || Array.isArray(parsed.audio_te) && parsed.audio_te.length)) {
+              remote = parsed;
+              break;
+            }
+          }
         } catch (e) {}
       }
-      if (data) {
-        if (data.updated_date) contentUpdatedDate = data.updated_date;
-        if (Array.isArray(data.audio_te) && data.audio_te.length) AUDIO_DATA.te = data.audio_te;
-        if (Array.isArray(data.audio_en) && data.audio_en.length) AUDIO_DATA.en = data.audio_en;
-        if (Array.isArray(data.daily_questions) && data.daily_questions.length >= 20) {
-          // Replace the full bank with today's freshly generated questions
-          BANK.length = 0;
-          data.daily_questions.forEach((q, i) => {
-            BANK.push({ ...q, id: q.id != null ? q.id : 10000 + i });
-          });
-          seenIds.clear();
-        } else if (Array.isArray(data.daily_questions) && data.daily_questions.length) {
-          const existingIds = new Set(BANK.map(x => x.id));
-          data.daily_questions.forEach((q, i) => {
-            const qId = q.id != null ? q.id : 1000 + i;
-            if (!existingIds.has(qId)) {
-              BANK.unshift({ ...q, id: qId });
-              existingIds.add(qId);
-            }
-          });
-        }
-        renderDateBadge();
-        if (isManual) buildSession(true);
-        if (currentMode === "audio") renderAudioView();
+      const cached = loadCachedContent();
+      let chosen = null;
+      if (remote && (!cached || compareEdition(remote, cached) >= 0)) {
+        chosen = remote;
+        saveCachedContent(remote);
+      } else if (cached) {
+        chosen = cached;
+      }
+
+      if (chosen) {
+        applyContentPayload(chosen, true);
         if (isManual) {
+          const slotLabel = chosen.updated_slot ? ` ${chosen.updated_slot}` : "";
           showToast(
             lang === "te"
-              ? `తాజా అప్‌డేట్ లోడ్ అయింది (${contentUpdatedDate || getTodayIST()})!`
-              : `Latest content refreshed (${contentUpdatedDate || getTodayIST()})!`,
+              ? `తాజా అప్‌డేట్ లోడ్ అయింది (${chosen.updated_date || getTodayIST()}${slotLabel} • ${Array.isArray(chosen.daily_questions) ? chosen.daily_questions.length : BANK.length} ప్రశ్నలు)!`
+              : `Latest edition loaded (${chosen.updated_date || getTodayIST()}${slotLabel} • ${Array.isArray(chosen.daily_questions) ? chosen.daily_questions.length : BANK.length} MCQs)!`,
             true
           );
         }
@@ -849,8 +902,8 @@
         renderDateBadge();
         showToast(
           lang === "te"
-            ? "ప్రశ్నలు కొత్తగా షఫుల్ అయ్యాయి (ఆఫ్‌లైన్ బ్యాంక్)."
-            : "Questions shuffled fresh (using built-in bank).",
+            ? "GitHub daily_content.json ఖాళీగా ఉంది. 🔑 API Key పెట్టి Refresh నొక్కండి."
+            : "GitHub daily_content.json is empty. Add your 🔑 API Key or check Actions secrets.",
           false
         );
       }
@@ -888,9 +941,10 @@
       if (!key) return false;
 
       const todayIso = getTodayIST();
+      const nowIstHour = new Date(Date.now() + 5.5 * 3600 * 1000).getUTCHours();
+      const slot = nowIstHour < 12 ? "AM" : "PM";
       showMsg(lang === "te" ? "ఆక్టివ్ Gemini మోడల్ కనుగొంటున్నాము..." : "Finding active Gemini model...", true, true);
 
-      // Auto-discover active Flash model so retired model IDs never cause 404
       let modelCandidates = [];
       try {
         const mr = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
@@ -901,7 +955,7 @@
             .map(m => (m.name || "").replace(/^models\//, ""));
           const flash = all.filter(n => n.includes("flash") && !n.includes("tts") && !n.includes("image") && !n.includes("audio") && !n.includes("embedding"));
           flash.sort((a, b) => b.localeCompare(a));
-          modelCandidates = [...new Set([...flash.slice(0, 4), "gemini-2.5-flash-lite", "gemini-flash-latest"])];
+          modelCandidates = [...new Set([...flash.slice(0, 5), "gemini-2.5-flash-lite", "gemini-flash-latest"])];
         }
       } catch (e) {}
       if (!modelCandidates.length) modelCandidates = ["gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.0-flash"];
@@ -910,7 +964,9 @@
         let lastErr = "No working model found";
         for (const modelName of modelCandidates) {
           for (const trySearch of (useSearch ? [true, false] : [false])) {
-            const payload = { contents: [{ parts: [{ text: promptText }] }], generationConfig: { temperature: 0.6 } };
+            const genConfig = { temperature: 0.65 };
+            if (!trySearch) genConfig.responseMimeType = "application/json";
+            const payload = { contents: [{ parts: [{ text: promptText }] }], generationConfig: genConfig };
             if (trySearch) payload.tools = [{ google_search: {} }];
             const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(key)}`, {
               method: "POST",
@@ -919,9 +975,15 @@
             });
             if (resp.ok) {
               const body = await resp.json();
-              let text = (body?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
-              if (text.startsWith("```")) text = text.replace(/^```(?:json)?\s*/i, "").replace(/```$/, "").trim();
-              return JSON.parse(text);
+              const parts = body?.candidates?.[0]?.content?.parts || [];
+              const text = parts.map(p => (p && p.text) ? p.text : "").join("\n").trim();
+              if (!text) { lastErr = `${modelName} empty response`; continue; }
+              try {
+                return extractJsonSafe(text);
+              } catch (pe) {
+                lastErr = `${modelName} bad JSON`;
+                continue;
+              }
             }
             lastErr = `${modelName} HTTP ${resp.status}`;
             if (resp.status === 404 || resp.status === 403 || resp.status === 401) break;
@@ -948,7 +1010,7 @@
             true
           );
           const batchPrompt = `You are a senior APPSC Group 2 paper-setter replicating the TOUGHNESS of the 2024 Prelims & 2025 Mains papers.
-Generate EXACTLY 25 MODERATE-TO-HARD bilingual (Telugu "te" + English "en") APPSC Group 2 MCQs for ${todayIso} in valid JSON array ONLY (no markdown).
+Edition: ${todayIso} ${slot} (Seed ${Date.now() + b * 100}). Generate a BRAND-NEW, completely different set of EXACTLY 25 MODERATE-TO-HARD bilingual (Telugu "te" + English "en") APPSC Group 2 MCQs in valid JSON array ONLY (no markdown).
 Topic mix: ${batches[b]}.
 STRICT RULES:
 - ~35% Multi-Statement ("Consider the following statements: (1)... (2)... (3)..."), ~20% Match-the-Following / Incorrect Pair, ~10% Chronological Order, ~10% Assertion-Reason, ~25% Granular factual with close distractors.
@@ -958,33 +1020,48 @@ STRICT RULES:
 Format: [{"id":1,"stage":"prelims","subject":"ca","type":"PYQ","ans":0,"en":{"q":"...","options":["A","B","C","D"],"exp":"..."},"te":{"q":"...","options":["A","B","C","D"],"exp":"..."}}]`;
           const arr = await callModel(batchPrompt, b === 0);
           if (Array.isArray(arr)) {
-            arr.forEach((q, idx) => collected.push({ ...q, id: Date.now() + b * 100 + idx }));
+            arr.forEach((q, idx) => {
+              if (q && q.en && q.te) collected.push({ ...q, id: Date.now() + b * 100 + idx });
+            });
           }
-          // Update BANK progressively so user sees new questions right away
           if (collected.length > 0) {
             BANK.length = 0;
             collected.forEach(q => BANK.push(q));
             seenIds.clear();
             contentUpdatedDate = todayIso;
+            contentUpdatedSlot = slot;
             renderDateBadge();
             buildSession(true);
           }
         }
 
-        // Also refresh audio briefing modules
+        let newAudTe = AUDIO_DATA.te;
+        let newAudEn = AUDIO_DATA.en;
         try {
           showMsg(lang === "te" ? "ఆడియో బ్రీఫింగ్ అప్‌డేట్ అవుతోంది..." : "Updating 7-module audio briefing...", true, true);
-          const audPrompt = `Generate today's APPSC Group 2 bilingual audio briefing for ${todayIso} in valid JSON ONLY (no markdown). ZERO greetings—start sentence 1 directly with exam facts. Include 7 modules mixing latest news & deep static concepts. Schema: {"audio_te":[{"title":"1. ...","text":"..."}],"audio_en":[{"title":"1. ...","text":"..."}]}`;
+          const audPrompt = `Generate today's APPSC Group 2 bilingual audio briefing for ${todayIso} (${slot} edition) in valid JSON ONLY (no markdown). ZERO greetings—start sentence 1 directly with exam facts. Include 7 modules mixing latest news & deep static concepts. Schema: {"audio_te":[{"title":"1. ...","text":"..."}],"audio_en":[{"title":"1. ...","text":"..."}]}`;
           const aud = await callModel(audPrompt, true);
-          if (Array.isArray(aud?.audio_te) && aud.audio_te.length) AUDIO_DATA.te = aud.audio_te;
-          if (Array.isArray(aud?.audio_en) && aud.audio_en.length) AUDIO_DATA.en = aud.audio_en;
+          if (Array.isArray(aud?.audio_te) && aud.audio_te.length) { AUDIO_DATA.te = aud.audio_te; newAudTe = aud.audio_te; }
+          if (Array.isArray(aud?.audio_en) && aud.audio_en.length) { AUDIO_DATA.en = aud.audio_en; newAudEn = aud.audio_en; }
           if (currentMode === "audio") renderAudioView();
         } catch (e) {}
 
+        // Persist so reopening the app keeps the fresh 100 questions & briefing
+        if (collected.length > 0) {
+          saveCachedContent({
+            updated_date: todayIso,
+            updated_slot: slot,
+            generated_at: new Date().toISOString(),
+            audio_te: newAudTe,
+            audio_en: newAudEn,
+            daily_questions: collected
+          });
+        }
+
         showMsg(
           lang === "te"
-            ? `మొత్తం ${collected.length} కఠినమైన PYQ-స్థాయి ప్రశ్నలు & ఆడియో సిద్ధం!`
-            : `Loaded ${collected.length} brand-new tough PYQ-level MCQs & audio!`,
+            ? `మొత్తం ${collected.length} కఠినమైన PYQ-స్థాయి ప్రశ్నలు & ఆడియో సేవ్ అయ్యాయి!`
+            : `Saved ${collected.length} brand-new tough PYQ-level MCQs & audio!`,
           true,
           false
         );
@@ -1036,6 +1113,7 @@ Format: [{"id":1,"stage":"prelims","subject":"ca","type":"PYQ","ans":0,"en":{"q"
     // Init
     applyStaticText();
     startTimer();
+    refreshLatestContent(false);
   </script>
   <script>
     if ('serviceWorker' in navigator) {

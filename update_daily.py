@@ -1,9 +1,12 @@
-import datetime, json, os, sys, time, urllib.request, urllib.error
+import datetime, json, os, re, sys, time, urllib.request, urllib.error
 
 API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 OUT_PATH = "daily_content.json"
-TODAY_IST = (datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)).strftime("%Y-%m-%d")
-DAY_SEED = int(TODAY_IST.replace("-", "")) * 1000
+NOW_IST = datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)
+TODAY_IST = NOW_IST.strftime("%Y-%m-%d")
+SLOT = "AM" if NOW_IST.hour < 12 else "PM"
+GENERATED_AT = NOW_IST.strftime("%Y-%m-%d %H:%M IST")
+DAY_SEED = int(TODAY_IST.replace("-", "")) * 10000 + (0 if SLOT == "AM" else 5000)
 
 def discover_models():
     candidates = []
@@ -16,16 +19,39 @@ def discover_models():
             for m in md.get("models", [])
             if "generateContent" in m.get("supportedGenerationMethods", [])
         ]
-        flash = [n for n in all_m if "flash" in n and not any(x in n for x in ("tts", "image", "audio", "embedding"))]
+        flash = [
+            n for n in all_m
+            if "flash" in n and not any(x in n for x in ("tts", "image", "audio", "embedding", "lite-preview"))
+        ]
         flash.sort(reverse=True)
-        candidates = list(dict.fromkeys(flash[:4] + ["gemini-2.5-flash-lite", "gemini-flash-latest"]))
-    except Exception:
+        candidates = list(dict.fromkeys(flash[:5] + ["gemini-2.5-flash-lite", "gemini-flash-latest"]))
+    except Exception as e:
+        print(f"Model discovery warning: {e}", file=sys.stderr)
         candidates = ["gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.0-flash"]
     return candidates
 
+def extract_json(text):
+    text = text.strip()
+    if text.startswith("```"):
+        text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE)
+        text = re.sub(r"\s*```$", "", text).strip()
+    try:
+        return json.loads(text)
+    except Exception:
+        pass
+    for open_ch, close_ch in (("[", "]"), ("{", "}")):
+        start = text.find(open_ch)
+        end = text.rfind(close_ch)
+        if start != -1 and end > start:
+            try:
+                return json.loads(text[start:end + 1])
+            except Exception:
+                continue
+    raise ValueError("Could not parse valid JSON from model response.")
+
 ACTIVE_MODELS = []
 
-def call_gemini(prompt, use_search=False, temp=0.55):
+def call_gemini(prompt, use_search=False, temp=0.65):
     global ACTIVE_MODELS
     if not ACTIVE_MODELS:
         ACTIVE_MODELS = discover_models()
@@ -33,9 +59,12 @@ def call_gemini(prompt, use_search=False, temp=0.55):
     last_err = None
     for model_name in ACTIVE_MODELS:
         for try_search in ([True, False] if use_search else [False]):
+            gen_cfg = {"temperature": temp}
+            if not try_search:
+                gen_cfg["responseMimeType"] = "application/json"
             payload = {
                 "contents": [{"parts": [{"text": prompt}]}],
-                "generationConfig": {"temperature": temp}
+                "generationConfig": gen_cfg,
             }
             if try_search:
                 payload["tools"] = [{"google_search": {}}]
@@ -44,29 +73,37 @@ def call_gemini(prompt, use_search=False, temp=0.55):
                 url,
                 data=json.dumps(payload).encode("utf-8"),
                 headers={"Content-Type": "application/json"},
-                method="POST"
+                method="POST",
             )
             try:
-                with urllib.request.urlopen(req, timeout=120) as resp:
+                with urllib.request.urlopen(req, timeout=150) as resp:
                     body = json.loads(resp.read().decode("utf-8"))
-                text = body["candidates"][0]["content"]["parts"][0]["text"].strip()
-                if text.startswith("```"):
-                    text = text.strip("`").lstrip("json").strip()
-                return json.loads(text)
+                parts = body["candidates"][0]["content"].get("parts", [])
+                text = "\n".join(p.get("text", "") for p in parts if isinstance(p, dict) and p.get("text"))
+                if not text.strip():
+                    raise ValueError("Empty text response from model")
+                return extract_json(text)
             except urllib.error.HTTPError as he:
-                last_err = f"{model_name} HTTP {he.code}"
+                err_body = ""
+                try:
+                    err_body = he.read().decode("utf-8")[:240]
+                except Exception:
+                    pass
+                last_err = f"{model_name} (search={try_search}) HTTP {he.code}: {err_body}"
+                print("Attempt failed:", last_err, file=sys.stderr)
                 if he.code in (404, 401, 403):
                     break
             except Exception as ex:
-                last_err = f"{model_name}: {ex}"
+                last_err = f"{model_name} (search={try_search}): {ex}"
+                print("Attempt failed:", last_err, file=sys.stderr)
     raise RuntimeError(last_err or "All Gemini models failed")
 
 def fetch_audio_briefing():
-    prompt = f"""Generate today's APPSC Group 2 daily audio briefing for {TODAY_IST} in valid JSON ONLY (no markdown).
+    prompt = f"""Generate today's APPSC Group 2 daily audio briefing for {TODAY_IST} ({SLOT} edition, {GENERATED_AT}) in valid JSON ONLY (no markdown).
 Rules:
 - Bilingual: provide EVERY module in BOTH Telugu ("te") and English ("en").
 - ZERO greetings or filler — start sentence 1 directly with exam concepts/facts.
-- Include ALL 7 modules mixing TODAY'S LATEST verified India/AP/International news AND deep static concepts (sub-clauses, committees, dates, figures, scheme limits, sections/schedules):
+- Include ALL 7 modules mixing TODAY'S LATEST verified India/AP/International news AND deep static concepts (sub-clauses, committees, dates, figures, scheme limits, sections/schedules). Make this {SLOT} edition completely fresh and distinct from previous editions.
   1. Current Affairs (National, International & AP)
   2. Indian History & AP Social-Cultural History
   3. Indian Constitution & Polity
@@ -80,7 +117,7 @@ Return EXACT JSON:
   "audio_te": [{{"title": "1. ...", "text": "..."}}],
   "audio_en": [{{"title": "1. ...", "text": "..."}}]
 }}"""
-    return call_gemini(prompt, use_search=True, temp=0.4)
+    return call_gemini(prompt, use_search=True, temp=0.55)
 
 BATCHES = [
     ("ca_geo", "12 Current Affairs (India, AP, International, ISRO, RBI MPC, indices, summits, schemes with exact figures) + 13 India & AP Geography (drainage systems, tributaries left vs right, projects, soils, Eastern Ghats passes/peaks, mineral belts, ports, monsoon anomalies)"),
@@ -91,7 +128,7 @@ BATCHES = [
 
 def fetch_mcq_batch(batch_idx, focus_desc, start_id):
     prompt = f"""You are a senior APPSC Group 2 paper-setter replicating the TOUGHNESS of the 2024 Prelims & 2025 Mains papers.
-Generate EXACTLY 25 MODERATE-TO-HARD, bilingual APPSC Group 2 MCQs for {TODAY_IST} in valid JSON ONLY (no markdown).
+Edition: {TODAY_IST} {SLOT} (Seed {start_id}). Generate a BRAND-NEW, completely different set of EXACTLY 25 MODERATE-TO-HARD bilingual APPSC Group 2 MCQs in valid JSON array ONLY (no markdown).
 Topic mix: {focus_desc}.
 
 MANDATORY DIFFICULTY & FORMAT MIX (NO EASY ONE-LINERS, NO SCHOOL-LEVEL TRIVIA):
@@ -117,36 +154,47 @@ Return EXACT JSON array:
     "te": {{"q": "...", "options": ["...", "...", "...", "..."], "exp": "..."}}
   }}
 ]"""
-    return call_gemini(prompt, use_search=(batch_idx == 0), temp=0.55)
+    return call_gemini(prompt, use_search=(batch_idx == 0), temp=0.65)
 
 def main():
     if not API_KEY:
-        print("GEMINI_API_KEY secret not set.")
-        return 0
+        print("ERROR: GEMINI_API_KEY secret is not set in GitHub Actions Secrets.", file=sys.stderr)
+        return 1
     try:
+        print(f"Starting APPSC Group 2 update for {TODAY_IST} {SLOT} ({GENERATED_AT})...")
         audio = fetch_audio_briefing()
+        if not isinstance(audio, dict):
+            raise ValueError("Audio briefing response was not a JSON object.")
+
         all_qs = []
         for idx, (_, desc) in enumerate(BATCHES):
             print(f"Generating hard batch {idx + 1}/4...")
             batch = fetch_mcq_batch(idx, desc, DAY_SEED + idx * 25 + 1)
             if isinstance(batch, list):
-                all_qs.extend(batch)
+                for j, q in enumerate(batch):
+                    if isinstance(q, dict) and "en" in q and "te" in q:
+                        q["id"] = DAY_SEED + idx * 25 + j + 1
+                        all_qs.append(q)
             time.sleep(2)
-        if not all_qs:
-            raise ValueError("No questions generated.")
+
+        if len(all_qs) < 25:
+            raise ValueError(f"Only {len(all_qs)} valid questions generated; expected 100.")
+
         data = {
             "updated_date": TODAY_IST,
+            "updated_slot": SLOT,
+            "generated_at": GENERATED_AT,
             "audio_te": audio.get("audio_te", []),
             "audio_en": audio.get("audio_en", []),
-            "daily_questions": all_qs
+            "daily_questions": all_qs,
         }
         with open(OUT_PATH, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
-        print(f"SUCCESS: Wrote {len(all_qs)} hard APPSC-level MCQs for {TODAY_IST}.")
+        print(f"SUCCESS: Wrote {len(all_qs)} hard APPSC-level MCQs & 7-module audio for {TODAY_IST} {SLOT}.")
         return 0
     except Exception as exc:
-        print(f"Update failed safely (existing file kept): {exc}", file=sys.stderr)
-        return 0
+        print(f"FATAL: Update failed: {exc}", file=sys.stderr)
+        return 1
 
 if __name__ == "__main__":
     raise SystemExit(main())

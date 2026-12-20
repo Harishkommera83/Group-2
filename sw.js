@@ -1,4 +1,4 @@
-const CACHE_NAME = 'appsc-g2-v2';
+const CACHE_NAME = 'appsc-g2-v3';
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
@@ -12,13 +12,20 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// Network-first so daily updates & new app versions ALWAYS show immediately
+// Always fetch daily_content.json fresh from network; network-first for app shell
 self.addEventListener('fetch', (e) => {
+  const url = e.request.url || '';
+  if (url.includes('daily_content.json') || url.includes('generativelanguage.googleapis.com')) {
+    e.respondWith(fetch(e.request, { cache: 'no-store' }).catch(() => caches.match(e.request)));
+    return;
+  }
   e.respondWith(
     fetch(e.request, { cache: 'no-store' })
       .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(e.request, copy)).catch(() => {});
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(e.request, copy)).catch(() => {});
+        }
         return res;
       })
       .catch(() => caches.match(e.request))
