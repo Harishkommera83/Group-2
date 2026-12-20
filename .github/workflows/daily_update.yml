@@ -1,8 +1,9 @@
-name: Daily APPSC Group 2 Update (6 AM IST)
+name: Daily APPSC Group 2 Update (6 AM & 6 PM IST)
 
 on:
   schedule:
-    - cron: '30 0 * * *'
+    - cron: '30 0 * * *'   # 6:00 AM IST
+    - cron: '30 12 * * *'  # 6:00 PM IST
   workflow_dispatch:
 
 permissions:
