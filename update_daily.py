@@ -108,6 +108,8 @@ def call_gemini(prompt, use_search=False, temp=0.65):
                     print("Attempt failed:", last_err, file=sys.stderr)
                     if he.code in (429, 503):
                         saw_transient = True
+                        if try_search:
+                            continue
                         break
                     if he.code in (404, 401, 403):
                         break

@@ -987,6 +987,7 @@
               }
             }
             lastErr = `${modelName} HTTP ${resp.status}`;
+            if (trySearch && (resp.status === 429 || resp.status === 400 || resp.status === 403)) continue;
             if (resp.status === 404 || resp.status === 403 || resp.status === 401) break;
           }
         }
