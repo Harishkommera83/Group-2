@@ -8,8 +8,14 @@ SLOT = "AM" if NOW_IST.hour < 12 else "PM"
 GENERATED_AT = NOW_IST.strftime("%Y-%m-%d %H:%M IST")
 DAY_SEED = int(TODAY_IST.replace("-", "")) * 10000 + (0 if SLOT == "AM" else 5000)
 
+SKIP_KEYWORDS = ("tts", "image", "audio", "embedding", "omni", "2.0-flash-exp", "2.5-flash-lite", "2.5-flash", "2.0-flash")
+
 def discover_models():
-    candidates = []
+    preferred = [
+        "gemini-3.5-flash-lite",
+        "gemini-flash-lite-latest",
+        "gemini-flash-latest",
+    ]
     try:
         url = f"https://generativelanguage.googleapis.com/v1beta/models?key={API_KEY}"
         with urllib.request.urlopen(url, timeout=30) as resp:
@@ -19,16 +25,21 @@ def discover_models():
             for m in md.get("models", [])
             if "generateContent" in m.get("supportedGenerationMethods", [])
         ]
-        flash = [
+        # Prefer standard text Flash/Flash-Lite models (3.x+ first), avoid omni/retired models
+        good = [
             n for n in all_m
-            if "flash" in n and not any(x in n for x in ("tts", "image", "audio", "embedding", "lite-preview"))
+            if "flash" in n and not any(x in n for x in SKIP_KEYWORDS)
         ]
-        flash.sort(reverse=True)
-        candidates = list(dict.fromkeys(flash[:5] + ["gemini-2.5-flash-lite", "gemini-flash-latest"]))
+        good.sort(reverse=True)
+        # Keep preferred models first if available or as fallbacks
+        candidates = []
+        for m in preferred + good:
+            if m not in candidates and not any(x in m for x in ("omni", "tts", "image", "audio", "embedding")):
+                candidates.append(m)
+        return candidates[:6]
     except Exception as e:
         print(f"Model discovery warning: {e}", file=sys.stderr)
-        candidates = ["gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.0-flash"]
-    return candidates
+        return preferred
 
 def extract_json(text):
     text = text.strip()
@@ -57,45 +68,57 @@ def call_gemini(prompt, use_search=False, temp=0.65):
         ACTIVE_MODELS = discover_models()
         print("Discovered active models:", ACTIVE_MODELS)
     last_err = None
-    for model_name in ACTIVE_MODELS:
-        for try_search in ([True, False] if use_search else [False]):
-            gen_cfg = {"temperature": temp}
-            if not try_search:
-                gen_cfg["responseMimeType"] = "application/json"
-            payload = {
-                "contents": [{"parts": [{"text": prompt}]}],
-                "generationConfig": gen_cfg,
-            }
-            if try_search:
-                payload["tools"] = [{"google_search": {}}]
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={API_KEY}"
-            req = urllib.request.Request(
-                url,
-                data=json.dumps(payload).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
-            try:
-                with urllib.request.urlopen(req, timeout=150) as resp:
-                    body = json.loads(resp.read().decode("utf-8"))
-                parts = body["candidates"][0]["content"].get("parts", [])
-                text = "\n".join(p.get("text", "") for p in parts if isinstance(p, dict) and p.get("text"))
-                if not text.strip():
-                    raise ValueError("Empty text response from model")
-                return extract_json(text)
-            except urllib.error.HTTPError as he:
-                err_body = ""
+    for round_num in range(3):  # up to 3 retry rounds on temporary 429/503 spikes
+        saw_transient = False
+        for model_name in ACTIVE_MODELS:
+            for try_search in ([True, False] if use_search else [False]):
+                gen_cfg = {"temperature": temp}
+                if not try_search:
+                    gen_cfg["responseMimeType"] = "application/json"
+                payload = {
+                    "contents": [{"parts": [{"text": prompt}]}],
+                    "generationConfig": gen_cfg,
+                }
+                if try_search:
+                    payload["tools"] = [{"google_search": {}}]
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={API_KEY}"
+                req = urllib.request.Request(
+                    url,
+                    data=json.dumps(payload).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
                 try:
-                    err_body = he.read().decode("utf-8")[:240]
-                except Exception:
-                    pass
-                last_err = f"{model_name} (search={try_search}) HTTP {he.code}: {err_body}"
-                print("Attempt failed:", last_err, file=sys.stderr)
-                if he.code in (404, 401, 403):
-                    break
-            except Exception as ex:
-                last_err = f"{model_name} (search={try_search}): {ex}"
-                print("Attempt failed:", last_err, file=sys.stderr)
+                    with urllib.request.urlopen(req, timeout=150) as resp:
+                        body = json.loads(resp.read().decode("utf-8"))
+                    parts = body["candidates"][0]["content"].get("parts", [])
+                    text = "\n".join(p.get("text", "") for p in parts if isinstance(p, dict) and p.get("text"))
+                    if not text.strip():
+                        raise ValueError("Empty text response from model")
+                    parsed = extract_json(text)
+                    print(f"OK via {model_name} (search={try_search})")
+                    return parsed
+                except urllib.error.HTTPError as he:
+                    err_body = ""
+                    try:
+                        err_body = he.read().decode("utf-8")[:220].replace("\n", " ")
+                    except Exception:
+                        pass
+                    last_err = f"{model_name} (search={try_search}) HTTP {he.code}: {err_body}"
+                    print("Attempt failed:", last_err, file=sys.stderr)
+                    if he.code in (429, 503):
+                        saw_transient = True
+                        break
+                    if he.code in (404, 401, 403):
+                        break
+                except Exception as ex:
+                    last_err = f"{model_name} (search={try_search}): {ex}"
+                    print("Attempt failed:", last_err, file=sys.stderr)
+        if not saw_transient or round_num == 2:
+            break
+        wait_s = 18 * (round_num + 1)
+        print(f"Temporary 429/503 spike — waiting {wait_s}s before retry round {round_num + 2}/3...")
+        time.sleep(wait_s)
     raise RuntimeError(last_err or "All Gemini models failed")
 
 def fetch_audio_briefing():
@@ -123,7 +146,7 @@ BATCHES = [
     ("ca_geo", "12 Current Affairs (India, AP, International, ISRO, RBI MPC, indices, summits, schemes with exact figures) + 13 India & AP Geography (drainage systems, tributaries left vs right, projects, soils, Eastern Ghats passes/peaks, mineral belts, ports, monsoon anomalies)"),
     ("history_ap", "12 Indian History (Indus to 1947: land revenue systems, reform movements, acts, governors-general, committees, treaties) + 13 AP Social & Cultural History (Satavahanas, Ikshvakus, Eastern Chalukyas, Kakatiyas, Reddis, Vijayanagara administrative terms, inscriptions, poets, Rampa Rebellion, Andhra Mahasabha, State Formation)"),
     ("polity_econ", "13 Indian Constitution & Polity (sub-clauses of Articles, Amendments, Writs scope, Constitutional vs Statutory bodies, Schedules, Landmark SC cases, Federalism) + 12 Indian & AP Economy & AP Reorganisation Act 2014 (specific sections/schedules, Polavaram, FY budget/survey metrics, monetary policy tools, committees, poverty/unemployment indicators)"),
-    ("soc_st_mental", "8 Indian Society (sociological theories, tribes/PVTGs, caste/class, social legislations with exact years, women/child welfare mechanisms) + 9 Science & Technology (ISRO orbits/payloads/cryogenics, defence missiles, biotech/CRISPR/mRNA, renewable/green hydrogen, AI/cyber) + 8 HARD Mental Ability (multi-step series, seating/blood relations, coding-decoding, compound interest, ratio-mixture, data sufficiency/DI)")
+    ("soc_st_mental", "8 Indian Society (sociological theories, tribes/PVTGs, caste/class, social legislations with exact years, women/child welfare mechanisms) + 9 Science & Technology (ISRO orbits/payloads/cryogenics, defence missiles, biotech/CRISPR/mRNA, renewable/green hydrogen, AI/cyber) + 8 HARD Mental Ability (multi-step series, seating/blood relations, compound interest, ratio-mixture, data sufficiency/DI)")
 ]
 
 def fetch_mcq_batch(batch_idx, focus_desc, start_id):
@@ -162,23 +185,31 @@ def main():
         return 1
     try:
         print(f"Starting APPSC Group 2 update for {TODAY_IST} {SLOT} ({GENERATED_AT})...")
-        audio = fetch_audio_briefing()
-        if not isinstance(audio, dict):
-            raise ValueError("Audio briefing response was not a JSON object.")
+        audio = {}
+        try:
+            res = fetch_audio_briefing()
+            if isinstance(res, dict):
+                audio = res
+        except Exception as ae:
+            print(f"Audio briefing warning (continuing with MCQs): {ae}", file=sys.stderr)
 
         all_qs = []
-        for idx, (_, desc) in enumerate(BATCHES):
-            print(f"Generating hard batch {idx + 1}/4...")
-            batch = fetch_mcq_batch(idx, desc, DAY_SEED + idx * 25 + 1)
-            if isinstance(batch, list):
-                for j, q in enumerate(batch):
-                    if isinstance(q, dict) and "en" in q and "te" in q:
-                        q["id"] = DAY_SEED + idx * 25 + j + 1
-                        all_qs.append(q)
-            time.sleep(2)
+        for idx, (label, desc) in enumerate(BATCHES):
+            print(f"Generating hard batch {idx + 1}/4 ({label})...")
+            try:
+                batch = fetch_mcq_batch(idx, desc, DAY_SEED + idx * 25 + 1)
+                if isinstance(batch, list):
+                    for j, q in enumerate(batch):
+                        if isinstance(q, dict) and "en" in q and "te" in q:
+                            q["id"] = DAY_SEED + idx * 25 + j + 1
+                            all_qs.append(q)
+            except Exception as be:
+                print(f"Batch {idx + 1}/4 warning (keeping previous batches): {be}", file=sys.stderr)
+            if idx < len(BATCHES) - 1:
+                time.sleep(8)
 
         if len(all_qs) < 25:
-            raise ValueError(f"Only {len(all_qs)} valid questions generated; expected 100.")
+            raise ValueError(f"Only {len(all_qs)} valid questions generated; expected up to 100.")
 
         data = {
             "updated_date": TODAY_IST,
@@ -190,7 +221,7 @@ def main():
         }
         with open(OUT_PATH, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
-        print(f"SUCCESS: Wrote {len(all_qs)} hard APPSC-level MCQs & 7-module audio for {TODAY_IST} {SLOT}.")
+        print(f"SUCCESS: Wrote {len(all_qs)} hard APPSC-level MCQs & {len(audio.get('audio_te', []))} audio modules for {TODAY_IST} {SLOT}.")
         return 0
     except Exception as exc:
         print(f"FATAL: Update failed: {exc}", file=sys.stderr)
