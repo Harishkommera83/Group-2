@@ -1,4 +1,4 @@
-const CACHE_NAME = 'appsc-g2-v4';
+const CACHE_NAME = 'appsc-g2-v6';
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();

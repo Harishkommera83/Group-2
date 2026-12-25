@@ -43,7 +43,8 @@
         <div>
           <div class="flex flex-wrap items-center gap-1.5 mb-1.5"><span id="hdrDateBadge" class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-300/40 text-emerald-100">📅 Loading date...</span>
             <button type="button" id="btnHeaderRefresh" class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/20 hover:bg-white/30 border border-white/30 text-white cursor-pointer transition">↻ రీఫ్రెష్</button>
-            <button type="button" id="btnApiKey" class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-blue-100 cursor-pointer transition">🔑 API Key</button><span id="hdrBadge" class="inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white/15 text-blue-100">
+            <button type="button" id="btnApiKey" class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-blue-100 cursor-pointer transition">🔑 API Key</button>
+            <button type="button" id="btnHeaderBackup" class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/25 cursor-pointer">⬇ Backup Data</button><span id="hdrBadge" class="inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white/15 text-blue-100">
             APPSC Group 2 • 100 PYQ &amp; Model Bank
           </span>
           </div>
@@ -229,49 +230,53 @@
       </section>
     </div>
 
-    <!-- Activity Log View -->
+    <!-- Activity View (UPSC-Style Saved Sessions + Question Log) -->
     <div id="logView" class="hidden">
       <section class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm mb-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
           <div>
-            <h2 id="logHeading" class="text-base sm:text-lg font-extrabold text-slate-900">📋 యాక్టివిటీ లాగ్</h2>
-            <p id="logSub" class="text-xs text-slate-500">మీరు చూసిన ప్రశ్నలు, అటెంప్ట్ చేసినవి మరియు విన్న ఆడియో బ్రీఫింగ్‌ల పూర్తి రికార్డ్.</p>
+            <h2 id="logHeading" class="text-lg font-extrabold text-slate-900">All Your Saved Activity</h2>
+            <p id="logSub" class="text-xs text-slate-500 mt-0.5">Reopen any past Group 2 quiz set or audio briefing, or review every question seen and attempted.</p>
           </div>
-          <div class="flex items-center gap-2">
-            <button type="button" id="btnLogExport" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer">⬇ Export JSON</button>
-            <button type="button" id="btnLogClear" class="px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold cursor-pointer">🗑 Clear</button>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" id="btnLogExport" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer">⬇ Backup Data</button>
+            <label for="logRestoreInput" id="lblLogRestore" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-semibold cursor-pointer">⬆ Restore Backup</label>
+            <input type="file" id="logRestoreInput" accept="application/json,.json" class="hidden">
           </div>
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
-          <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-center">
-            <div id="logStatSeen" class="text-lg sm:text-xl font-extrabold text-slate-800">0</div>
-            <div id="lblLogSeen" class="text-[11px] font-semibold text-slate-500">చూసిన ప్రశ్నలు</div>
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-center">
+            <div id="logStatSeen" class="text-lg font-extrabold text-slate-800">0</div>
+            <div id="lblLogSeen" class="text-[11px] font-semibold text-slate-500">Seen MCQs</div>
           </div>
-          <div class="rounded-xl bg-blue-50 border border-blue-200 p-3 text-center">
-            <div id="logStatAttempted" class="text-lg sm:text-xl font-extrabold text-blue-800">0</div>
-            <div id="lblLogAttempted" class="text-[11px] font-semibold text-blue-700">అటెంప్ట్ చేసినవి</div>
+          <div class="rounded-xl bg-blue-50 border border-blue-200 p-2.5 text-center">
+            <div id="logStatAttempted" class="text-lg font-extrabold text-blue-800">0</div>
+            <div id="lblLogAttempted" class="text-[11px] font-semibold text-blue-700">Attempted</div>
           </div>
-          <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-center">
-            <div id="logStatAcc" class="text-lg sm:text-xl font-extrabold text-emerald-800">0%</div>
-            <div id="lblLogAcc" class="text-[11px] font-semibold text-emerald-700">ఖచ్చితత్వం</div>
+          <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5 text-center">
+            <div id="logStatAcc" class="text-lg font-extrabold text-emerald-800">0%</div>
+            <div id="lblLogAcc" class="text-[11px] font-semibold text-emerald-700">Accuracy</div>
           </div>
-          <div class="rounded-xl bg-indigo-50 border border-indigo-200 p-3 text-center">
-            <div id="logStatAudio" class="text-lg sm:text-xl font-extrabold text-indigo-800">0</div>
-            <div id="lblLogAudio" class="text-[11px] font-semibold text-indigo-700">విన్న ఆడియోలు</div>
+          <div class="rounded-xl bg-amber-50 border border-amber-200 p-2.5 text-center">
+            <div id="logStatAudio" class="text-lg font-extrabold text-amber-800">0</div>
+            <div id="lblLogAudio" class="text-[11px] font-semibold text-amber-700">Saved Briefings</div>
           </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5 mb-3">
-          <button type="button" data-logfilter="all" class="log-filter-btn px-3 py-1 rounded-full text-xs font-bold border bg-blue-700 text-white border-blue-700 cursor-pointer">అన్నీ</button>
-          <button type="button" data-logfilter="attempted" class="log-filter-btn px-3 py-1 rounded-full text-xs font-semibold border bg-white text-slate-700 border-slate-300 cursor-pointer">అటెంప్ట్</button>
-          <button type="button" data-logfilter="wrong" class="log-filter-btn px-3 py-1 rounded-full text-xs font-semibold border bg-white text-slate-700 border-slate-300 cursor-pointer">తప్పులు</button>
-          <button type="button" data-logfilter="seen" class="log-filter-btn px-3 py-1 rounded-full text-xs font-semibold border bg-white text-slate-700 border-slate-300 cursor-pointer">చూసినవి</button>
-          <button type="button" data-logfilter="audio" class="log-filter-btn px-3 py-1 rounded-full text-xs font-semibold border bg-white text-slate-700 border-slate-300 cursor-pointer">ఆడియో</button>
-          <input type="text" id="logSearchInput" placeholder="వెతకండి..." class="ml-auto w-full sm:w-48 mt-1 sm:mt-0 rounded-lg border border-slate-300 px-2.5 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <button type="button" data-logfilter="all" class="log-filter-btn px-3 py-1 rounded-full text-xs font-bold border bg-slate-900 text-white border-slate-900 cursor-pointer">All</button>
+          <button type="button" data-logfilter="quizzes" class="log-filter-btn px-3 py-1 rounded-full text-xs font-semibold border bg-white text-slate-700 border-slate-300 cursor-pointer">Quizzes</button>
+          <button type="button" data-logfilter="audio" class="log-filter-btn px-3 py-1 rounded-full text-xs font-semibold border bg-white text-slate-700 border-slate-300 cursor-pointer">Audio Briefings</button>
+          <button type="button" data-logfilter="qlog" class="log-filter-btn px-3 py-1 rounded-full text-xs font-semibold border bg-white text-slate-700 border-slate-300 cursor-pointer">Questions Log</button>
+          <button type="button" id="btnLogClear" class="ml-auto px-2.5 py-1 rounded-full border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-semibold cursor-pointer">🗑 Clear</button>
         </div>
 
-        <div id="logList" class="space-y-2.5 max-h-[60vh] overflow-y-auto pr-1"></div>
+        <div id="logSearchRow" class="hidden mb-3">
+          <input type="text" id="logSearchInput" placeholder="Search question or subject..." class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div id="logList" class="space-y-3 max-h-[65vh] overflow-y-auto pr-1"></div>
       </section>
     </div>
   </div>
@@ -555,9 +560,14 @@
     }
 
 
-    // === Activity Log (Questions Seen, Attempted & Audio Briefings) ===
+    // === Saved Activity Vault (UPSC-Style Open Quiz / Listen Again + Question Log) ===
     const ACTIVITY_LOG_KEY = "appsc_g2_activity_log_v1";
+    const SAVED_SESSIONS_KEY = "appsc_g2_saved_sessions_v1";
     let activityLog = [];
+    let savedSessions = []; // { id, kind: "quiz"|"radio", title_en, title_te, edition, ts, tsLabel, total, attempted, score, questions?, answers?, audio_te?, audio_en? }
+    let activeQuizSessionId = null;
+    let activeQuizEditionLabel = "";
+    let activeAudioEditionLabel = "";
     let currentLogFilter = "all";
 
     function loadActivityLog() {
@@ -566,6 +576,11 @@
         const parsed = raw ? JSON.parse(raw) : [];
         activityLog = Array.isArray(parsed) ? parsed : [];
       } catch (e) { activityLog = []; }
+      try {
+        const rs = localStorage.getItem(SAVED_SESSIONS_KEY);
+        const ps = rs ? JSON.parse(rs) : [];
+        savedSessions = Array.isArray(ps) ? ps : [];
+      } catch (e) { savedSessions = []; }
     }
 
     function saveActivityLog() {
@@ -573,6 +588,22 @@
         if (activityLog.length > 1500) activityLog = activityLog.slice(0, 1500);
         localStorage.setItem(ACTIVITY_LOG_KEY, JSON.stringify(activityLog));
       } catch (e) {}
+    }
+
+    function saveSessionsStore() {
+      try {
+        // Cap at latest 24 saved sessions (each can hold up to 100 questions) to respect mobile localStorage limits
+        if (savedSessions.length > 24) savedSessions = savedSessions.slice(0, 24);
+        localStorage.setItem(SAVED_SESSIONS_KEY, JSON.stringify(savedSessions));
+      } catch (e) {
+        // Trim oldest session if storage quota is tight
+        try {
+          if (savedSessions.length > 4) {
+            savedSessions = savedSessions.slice(0, Math.floor(savedSessions.length / 2));
+            localStorage.setItem(SAVED_SESSIONS_KEY, JSON.stringify(savedSessions));
+          }
+        } catch (e2) {}
+      }
     }
 
     function getIstStamp() {
@@ -585,20 +616,158 @@
       return `${dd}-${mm}-${yy} ${hh}:${mi} IST`;
     }
 
+    function formatShortDateLabel(isoDate, slot) {
+      if (!isoDate) return getTodayIST();
+      const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+      const parts = isoDate.split("-");
+      if (parts.length !== 3) return isoDate;
+      const m = months[parseInt(parts[1], 10) - 1] || parts[1];
+      return `${parseInt(parts[2], 10)} ${m} ${parts[0]}${slot ? " " + slot : ""}`;
+    }
+
     function escapeHtml(s) {
       return String(s || "").replace(/[&<>"']/g, ch => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       }[ch]));
     }
 
+    function calcSessionStats(ansMap, qArr) {
+      let attempted = 0, correct = 0, wrong = 0;
+      (qArr || []).forEach(q => {
+        if (ansMap && ansMap[q.id] !== undefined) {
+          attempted++;
+          if (ansMap[q.id] === q.ans) correct++;
+          else wrong++;
+        }
+      });
+      const score = Number((correct * 1 - wrong * 0.33).toFixed(2));
+      return { attempted, correct, wrong, score };
+    }
+
+    function upsertQuizSession(editionDate, editionSlot, questionsArr, mode) {
+      if (!Array.isArray(questionsArr) || !questionsArr.length) return null;
+      const d = new Date(Date.now() + 5.5 * 3600 * 1000);
+      const hhmm = `${String(d.getUTCHours()).padStart(2, "0")}${String(d.getUTCMinutes()).padStart(2, "0")}`;
+      const baseDate = editionDate || getTodayIST();
+      const baseSlot = editionSlot || "ED";
+      const labelDate = formatShortDateLabel(baseDate, editionSlot || "");
+      const isNewRun = mode === "new";
+      const baseSid = `quiz_${baseDate}_${baseSlot}`;
+      const sid = isNewRun ? `${baseSid}_${hhmm}_${Math.random().toString(36).slice(2, 5)}` : baseSid;
+
+      if (!isNewRun) {
+        const existing = savedSessions.find(x => x.id === sid);
+        if (existing) {
+          activeQuizSessionId = existing.id;
+          activeQuizEditionLabel = existing.edition || labelDate;
+          return existing;
+        }
+      }
+
+      const cleanQs = questionsArr.map(q => ({ ...q }));
+      const runTag = isNewRun ? ` · ${hhmm.slice(0,2)}:${hhmm.slice(2)}` : "";
+      const sessionObj = {
+        id: sid,
+        kind: "quiz",
+        edition: `${labelDate}${runTag}`,
+        title_en: `APPSC Group 2 Mixed Set (${labelDate}${runTag})`,
+        title_te: `APPSC Group 2 మిక్స్డ్ సెట్ (${labelDate}${runTag})`,
+        total: cleanQs.length,
+        attempted: 0,
+        score: 0,
+        answers: {},
+        questions: cleanQs,
+        ts: Date.now(),
+        tsLabel: getIstStamp()
+      };
+      savedSessions = savedSessions.filter(x => x.id !== sid);
+      savedSessions.unshift(sessionObj);
+      activeQuizSessionId = sid;
+      activeQuizEditionLabel = sessionObj.edition;
+      saveSessionsStore();
+      return sessionObj;
+    }
+
+    function syncActiveQuizProgress() {
+      if (!activeQuizSessionId) return;
+      const sess = savedSessions.find(x => x.id === activeQuizSessionId);
+      if (!sess) return;
+      sess.answers = { ...answers };
+      const st = calcSessionStats(sess.answers, sess.questions);
+      sess.attempted = st.attempted;
+      sess.score = st.score;
+      sess.ts = Date.now();
+      sess.tsLabel = getIstStamp();
+      // Bubble to top
+      savedSessions = [sess, ...savedSessions.filter(x => x.id !== sess.id)];
+      saveSessionsStore();
+    }
+
+    function upsertRadioSession(editionDate, editionSlot, audTe, audEn) {
+      const hasTe = Array.isArray(audTe) && audTe.length > 0;
+      const hasEn = Array.isArray(audEn) && audEn.length > 0;
+      if (!hasTe && !hasEn) return;
+      const edKey = `${editionDate || getTodayIST()}_${editionSlot || "ED"}`;
+      const sid = `radio_${edKey}`;
+      const labelDate = formatShortDateLabel(editionDate || getTodayIST(), editionSlot || "");
+      const obj = {
+        id: sid,
+        kind: "radio",
+        edition: labelDate,
+        title_en: `APPSC Group 2 Audio Briefing — ${labelDate}`,
+        title_te: `APPSC Group 2 ఆడియో బ్రీఫింగ్ — ${labelDate}`,
+        moduleCount: hasTe ? audTe.length : audEn.length,
+        audio_te: hasTe ? audTe : [],
+        audio_en: hasEn ? audEn : [],
+        ts: Date.now(),
+        tsLabel: getIstStamp()
+      };
+      savedSessions = savedSessions.filter(x => x.id !== sid);
+      savedSessions.unshift(obj);
+      saveSessionsStore();
+    }
+
+    function openSavedQuiz(sid) {
+      const sess = savedSessions.find(x => x.id === sid && x.kind === "quiz");
+      if (!sess || !Array.isArray(sess.questions) || !sess.questions.length) return;
+      activeQuizSessionId = sess.id;
+      activeQuizEditionLabel = sess.edition || formatShortDateLabel(getTodayIST(), "");
+      BANK.length = 0;
+      sess.questions.forEach(q => BANK.push({ ...q }));
+      // Restore saved answers cleanly
+      answers = {};
+      Object.entries(sess.answers || {}).forEach(([k, v]) => { answers[k] = v; });
+      // Reset quiz filters so full saved set is visible
+      const selS = document.getElementById("selSubject");
+      const selT = document.getElementById("selType");
+      const selC = document.getElementById("selCount");
+      if (selS) selS.value = "all";
+      if (selT) selT.value = "all";
+      if (selC) selC.value = String(Math.max(100, sess.questions.length));
+      document.getElementById("summaryPanel")?.classList.add("hidden");
+      activeList = [...BANK];
+      // Resume at the first unanswered question (or Q1 if none/all answered)
+      const firstUnans = activeList.findIndex(q => answers[q.id] === undefined);
+      currentIdx = firstUnans !== -1 ? firstUnans : 0;
+      seenIds.clear();
+      switchMode("quiz");
+      renderAll();
+    }
+
+    function openSavedRadio(sid) {
+      const sess = savedSessions.find(x => x.id === sid && x.kind === "radio");
+      if (!sess) return;
+      activeAudioEditionLabel = sess.edition || formatShortDateLabel(getTodayIST(), "");
+      if (Array.isArray(sess.audio_te) && sess.audio_te.length) AUDIO_DATA.te = sess.audio_te;
+      if (Array.isArray(sess.audio_en) && sess.audio_en.length) AUDIO_DATA.en = sess.audio_en;
+      switchMode("audio");
+      renderAudioView();
+    }
+
     function logQuestionSeen(item) {
       if (!item || item.id == null) return;
-      const edition = `${contentUpdatedDate || getTodayIST()}${contentUpdatedSlot ? " " + contentUpdatedSlot : ""}`;
-      // Update existing seen-only entry for same question/edition or avoid immediate duplicate
-      const existingIdx = activityLog.findIndex(e => e.kind === "question" && e.qId === item.id && e.edition === edition && e.status === "seen");
-      if (existingIdx !== -1) return;
-      const alreadyAttempted = activityLog.findIndex(e => e.kind === "question" && e.qId === item.id && e.edition === edition && e.status !== "seen");
-      if (alreadyAttempted !== -1) return;
+      const edition = activeQuizEditionLabel || `${contentUpdatedDate || getTodayIST()}${contentUpdatedSlot ? " " + contentUpdatedSlot : ""}`;
+      if (activityLog.some(e => e.kind === "question" && e.qId === item.id && e.edition === edition)) return;
       activityLog.unshift({
         uid: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         kind: "question",
@@ -623,11 +792,8 @@
 
     function logQuestionAttempt(item, chosenIdx) {
       if (!item || item.id == null) return;
-      const edition = `${contentUpdatedDate || getTodayIST()}${contentUpdatedSlot ? " " + contentUpdatedSlot : ""}`;
+      const edition = activeQuizEditionLabel || `${contentUpdatedDate || getTodayIST()}${contentUpdatedSlot ? " " + contentUpdatedSlot : ""}`;
       const ok = chosenIdx === item.ans;
-      const status = ok ? "correct" : "wrong";
-      // Upgrade existing seen entry if present
-      const existingIdx = activityLog.findIndex(e => e.kind === "question" && e.qId === item.id && e.edition === edition);
       const entry = {
         uid: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         kind: "question",
@@ -635,7 +801,7 @@
         edition,
         stage: item.stage || "",
         subject: item.subject || "",
-        status,
+        status: ok ? "correct" : "wrong",
         q_en: item.en?.q || "",
         q_te: item.te?.q || "",
         chosenIdx,
@@ -648,15 +814,15 @@
         ts: Date.now(),
         tsLabel: getIstStamp()
       };
-      if (existingIdx !== -1) {
-        activityLog.splice(existingIdx, 1);
-      }
+      const idx = activityLog.findIndex(e => e.kind === "question" && e.qId === item.id && e.edition === edition);
+      if (idx !== -1) activityLog.splice(idx, 1);
       activityLog.unshift(entry);
       saveActivityLog();
+      syncActiveQuizProgress();
     }
 
     function logAudioEvent(title, langCode, rate, status) {
-      const edition = `${contentUpdatedDate || getTodayIST()}${contentUpdatedSlot ? " " + contentUpdatedSlot : ""}`;
+      const edition = activeAudioEditionLabel || `${contentUpdatedDate || getTodayIST()}${contentUpdatedSlot ? " " + contentUpdatedSlot : ""}`;
       activityLog.unshift({
         uid: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         kind: "audio",
@@ -664,7 +830,7 @@
         title: title || "Audio Briefing",
         lang: langCode,
         rate: Number(rate || 0.95).toFixed(2),
-        status, // "started" | "completed"
+        status,
         ts: Date.now(),
         tsLabel: getIstStamp()
       });
@@ -675,113 +841,141 @@
     function renderActivityLog() {
       const isTe = lang === "te";
       const t = UI[lang];
-      const heading = document.getElementById("logHeading");
-      const sub = document.getElementById("logSub");
-      if (heading) heading.textContent = isTe ? "📋 యాక్టివిటీ లాగ్" : "📋 Activity Log";
-      if (sub) sub.textContent = isTe
-        ? "మీరు చూసిన ప్రశ్నలు, అటెంప్ట్ చేసినవి మరియు విన్న ఆడియో బ్రీఫింగ్‌ల పూర్తి రికార్డ్."
-        : "Complete history of every question seen, attempted, and audio briefing played.";
+      document.getElementById("logHeading").textContent = isTe ? "మీ సేవ్ చేసిన యాక్టివిటీ" : "All Your Saved Activity";
+      document.getElementById("logSub").textContent = isTe
+        ? "ఏదైనా పాత గ్రూప్-2 క్విజ్ సెట్ లేదా ఆడియో బ్రీఫింగ్‌ను మళ్లీ ఓపెన్ చేయండి లేదా ప్రశ్నల లాగ్ చూడండి."
+        : "Reopen any past Group 2 quiz set or audio briefing, or review every question seen and attempted.";
+      document.getElementById("btnLogExport").textContent = isTe ? "⬇ బ్యాకప్ డేటా" : "⬇ Backup Data";
+      document.getElementById("lblLogRestore").textContent = isTe ? "⬆ రీస్టోర్ బ్యాకప్" : "⬆ Restore Backup";
       document.getElementById("lblLogSeen").textContent = isTe ? "చూసిన ప్రశ్నలు" : "Seen MCQs";
       document.getElementById("lblLogAttempted").textContent = isTe ? "అటెంప్ట్ చేసినవి" : "Attempted";
       document.getElementById("lblLogAcc").textContent = isTe ? "ఖచ్చితత్వం" : "Accuracy";
-      document.getElementById("lblLogAudio").textContent = isTe ? "విన్న ఆడియోలు" : "Audio Plays";
+      document.getElementById("lblLogAudio").textContent = isTe ? "సేవ్ చేసిన బ్రీఫింగ్స్" : "Saved Briefings";
       document.getElementById("btnLogClear").textContent = isTe ? "🗑 క్లియర్" : "🗑 Clear";
-      const sInput = document.getElementById("logSearchInput");
-      if (sInput) sInput.placeholder = isTe ? "ప్రశ్న లేదా ఆడియో వెతకండి..." : "Search question or audio...";
 
       const filterLabels = isTe
-        ? { all: "అన్నీ", attempted: "అటెంప్ట్", wrong: "తప్పులు", seen: "చూసినవి", audio: "ఆడియో" }
-        : { all: "All", attempted: "Attempted", wrong: "Wrong", seen: "Seen", audio: "Audio" };
+        ? { all: "అన్నీ", quizzes: "క్విజ్‌లు", audio: "ఆడియో బ్రీఫింగ్స్", qlog: "ప్రశ్నల లాగ్" }
+        : { all: "All", quizzes: "Quizzes", audio: "Audio Briefings", qlog: "Questions Log" };
       document.querySelectorAll(".log-filter-btn").forEach(b => {
         const f = b.getAttribute("data-logfilter");
         b.textContent = filterLabels[f] || f;
-        if (f === currentLogFilter) {
-          b.className = "log-filter-btn px-3 py-1 rounded-full text-xs font-bold border bg-blue-700 text-white border-blue-700 cursor-pointer";
-        } else {
-          b.className = "log-filter-btn px-3 py-1 rounded-full text-xs font-semibold border bg-white text-slate-700 border-slate-300 cursor-pointer";
-        }
+        b.className = f === currentLogFilter
+          ? "log-filter-btn px-3 py-1 rounded-full text-xs font-bold border bg-slate-900 text-white border-slate-900 cursor-pointer"
+          : "log-filter-btn px-3 py-1 rounded-full text-xs font-semibold border bg-white text-slate-700 border-slate-300 cursor-pointer";
       });
 
       const qEntries = activityLog.filter(e => e.kind === "question");
       const attemptedEntries = qEntries.filter(e => e.status === "correct" || e.status === "wrong");
       const correctCount = attemptedEntries.filter(e => e.status === "correct").length;
-      const audioCount = activityLog.filter(e => e.kind === "audio").length;
+      const savedRadioCount = savedSessions.filter(s => s.kind === "radio").length;
       const acc = attemptedEntries.length ? Math.round((correctCount / attemptedEntries.length) * 100) : 0;
 
       document.getElementById("logStatSeen").textContent = String(qEntries.length);
       document.getElementById("logStatAttempted").textContent = String(attemptedEntries.length);
       document.getElementById("logStatAcc").textContent = `${acc}%`;
-      document.getElementById("logStatAudio").textContent = String(audioCount);
+      document.getElementById("logStatAudio").textContent = String(savedRadioCount);
 
-      const query = (sInput?.value || "").trim().toLowerCase();
-      const filtered = activityLog.filter(e => {
-        if (currentLogFilter === "attempted" && !(e.kind === "question" && (e.status === "correct" || e.status === "wrong"))) return false;
-        if (currentLogFilter === "wrong" && !(e.kind === "question" && e.status === "wrong")) return false;
-        if (currentLogFilter === "seen" && !(e.kind === "question" && e.status === "seen")) return false;
-        if (currentLogFilter === "audio" && e.kind !== "audio") return false;
-        if (query) {
-          const hay = e.kind === "audio"
-            ? `${e.title} ${e.edition} ${e.status}`.toLowerCase()
-            : `${e.q_en} ${e.q_te} ${e.subject} ${e.edition}`.toLowerCase();
-          if (!hay.includes(query)) return false;
+      const searchRow = document.getElementById("logSearchRow");
+      const sInput = document.getElementById("logSearchInput");
+      if (searchRow) searchRow.classList.toggle("hidden", currentLogFilter !== "qlog");
+      if (sInput) sInput.placeholder = isTe ? "ప్రశ్న లేదా సబ్జెక్ట్ వెతకండి..." : "Search question or subject...";
+
+      const listEl = document.getElementById("logList");
+
+      if (currentLogFilter === "qlog") {
+        const query = (sInput?.value || "").trim().toLowerCase();
+        const filteredQs = qEntries.filter(e => {
+          if (!query) return true;
+          return `${e.q_en} ${e.q_te} ${e.subject} ${e.edition}`.toLowerCase().includes(query);
+        });
+        if (!filteredQs.length) {
+          listEl.innerHTML = `<div class="text-center text-xs sm:text-sm text-slate-500 py-8 bg-slate-50 rounded-xl border border-dashed border-slate-300">${
+            isTe ? "ఇంకా ఎలాంటి ప్రశ్నలు లాగ్ కాలేదు." : "No questions logged yet."
+          }</div>`;
+          return;
         }
+        listEl.innerHTML = filteredQs.slice(0, 200).map(e => {
+          const qText = isTe ? (e.q_te || e.q_en) : (e.q_en || e.q_te);
+          const opts = isTe ? (e.options_te || e.options_en) : (e.options_en || e.options_te);
+          const expText = isTe ? (e.exp_te || e.exp_en) : (e.exp_en || e.exp_te);
+          let badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">${isTe ? "👁 చూసినది" : "👁 Seen"}</span>`;
+          let borderCls = "border-slate-200 bg-white";
+          if (e.status === "correct") {
+            badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">✅ +1.00</span>`;
+            borderCls = "border-emerald-200 bg-emerald-50/30";
+          } else if (e.status === "wrong") {
+            badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800">❌ -0.33</span>`;
+            borderCls = "border-red-200 bg-red-50/30";
+          }
+          const subj = t.subjects[e.subject] || e.subject;
+          const chosenLine = (e.status !== "seen" && e.chosenIdx != null)
+            ? `<div class="mt-1.5 text-[11px] text-slate-600"><strong>${isTe ? "మీ జవాబు:" : "Your answer:"}</strong> ${String.fromCharCode(65 + e.chosenIdx)}) ${escapeHtml(opts[e.chosenIdx] || "")} &nbsp;|&nbsp; <strong class="text-emerald-700">${isTe ? "సరైనది:" : "Correct:"}</strong> ${String.fromCharCode(65 + e.ansIdx)}) ${escapeHtml(opts[e.ansIdx] || "")}</div>`
+            : "";
+          const expLine = (e.status !== "seen" && expText)
+            ? `<div class="mt-1 text-[11px] text-slate-600 leading-relaxed">${escapeHtml(expText)}</div>`
+            : "";
+          return `<div class="rounded-xl border ${borderCls} p-3">
+            <div class="flex flex-wrap items-center gap-1.5 mb-1">
+              ${badge}
+              <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-semibold text-slate-600">${escapeHtml(subj)}</span>
+              <span class="ml-auto text-[10px] text-slate-400">${escapeHtml(e.tsLabel)}</span>
+            </div>
+            <div class="text-xs sm:text-sm font-semibold text-slate-900 leading-snug">${escapeHtml(qText)}</div>
+            ${chosenLine}${expLine}
+          </div>`;
+        }).join("");
+        return;
+      }
+
+      // Default UPSC-style Saved Session Cards (All / Quizzes / Audio Briefings)
+      const cards = savedSessions.filter(s => {
+        if (currentLogFilter === "quizzes") return s.kind === "quiz";
+        if (currentLogFilter === "audio") return s.kind === "radio";
         return true;
       });
 
-      const listEl = document.getElementById("logList");
-      if (!filtered.length) {
+      if (!cards.length) {
         listEl.innerHTML = `<div class="text-center text-xs sm:text-sm text-slate-500 py-8 bg-slate-50 rounded-xl border border-dashed border-slate-300">${
-          isTe ? "ఈ ఫిల్టర్‌లో ఇంకా ఎలాంటి యాక్టివిటీ లేదు." : "No activity recorded under this filter yet."
+          isTe ? "ఇంకా సేవ్ చేసిన సెషన్లు లేవు. క్విజ్ లేదా ఆడియో బ్రీఫింగ్ తెరవగానే ఆటోమేటిక్‌గా సేవ్ అవుతుంది." : "No saved sessions yet. Quizzes and audio briefings are saved here automatically."
         }</div>`;
         return;
       }
 
-      listEl.innerHTML = filtered.slice(0, 200).map(e => {
-        if (e.kind === "audio") {
-          const done = e.status === "completed";
-          const badge = done
-            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">${isTe ? "✔ పూర్తయింది" : "✔ Completed"}</span>`
-            : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800">${isTe ? "🎧 విన్నారు" : "🎧 Played"}</span>`;
-          return `<div class="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3">
-            <div class="flex flex-wrap items-center gap-1.5 mb-1">
-              ${badge}
-              <span class="text-[10px] font-semibold text-slate-500">${e.lang === "te" ? "తెలుగు" : "English"} • ${e.rate}×</span>
-              <span class="ml-auto text-[10px] text-slate-400">${escapeHtml(e.tsLabel)}</span>
+      listEl.innerHTML = cards.map(s => {
+        if (s.kind === "quiz") {
+          const title = isTe ? (s.title_te || s.title_en) : (s.title_en || s.title_te);
+          const sub = s.attempted > 0
+            ? (isTe ? `స్కోర్: ${Number(s.score || 0).toFixed(2)}` : `Score: ${Number(s.score || 0).toFixed(2)}`)
+            : (isTe ? "సేవ్ చేసిన సెట్ — ప్రాక్టీస్ చేయడానికి నొక్కండి" : "Saved set — tap to attempt");
+          return `<div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800">${isTe ? "క్విజ్" : "Quiz"} · ${s.attempted || 0}/${s.total || 0}</span>
+              <span class="text-[10px] text-slate-400">${escapeHtml(s.tsLabel || "")}</span>
             </div>
-            <div class="text-xs sm:text-sm font-bold text-slate-800">${escapeHtml(e.title)}</div>
+            <div class="text-sm sm:text-base font-extrabold text-slate-900 truncate">${escapeHtml(title)}</div>
+            <div class="text-xs text-slate-500 mb-3">${sub}</div>
+            <button type="button" data-openquiz="${escapeHtml(s.id)}" class="w-full py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 text-blue-700 text-xs sm:text-sm font-bold cursor-pointer transition">${isTe ? "క్విజ్ ఓపెన్ చేయండి" : "Open Quiz"}</button>
           </div>`;
         }
-        const qText = isTe ? (e.q_te || e.q_en) : (e.q_en || e.q_te);
-        const opts = isTe ? (e.options_te || e.options_en) : (e.options_en || e.options_te);
-        const expText = isTe ? (e.exp_te || e.exp_en) : (e.exp_en || e.exp_te);
-        let badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">${isTe ? "👁 చూసినది" : "👁 Seen"}</span>`;
-        let borderCls = "border-slate-200 bg-white";
-        if (e.status === "correct") {
-          badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">✅ +1.00</span>`;
-          borderCls = "border-emerald-200 bg-emerald-50/30";
-        } else if (e.status === "wrong") {
-          badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800">❌ -0.33</span>`;
-          borderCls = "border-red-200 bg-red-50/30";
-        }
-        const subj = t.subjects[e.subject] || e.subject;
-        const chosenLine = (e.status !== "seen" && e.chosenIdx != null)
-          ? `<div class="mt-1.5 text-[11px] text-slate-600"><strong>${isTe ? "మీ జవాబు:" : "Your answer:"}</strong> ${String.fromCharCode(65 + e.chosenIdx)}) ${escapeHtml(opts[e.chosenIdx] || "")} &nbsp;|&nbsp; <strong class="text-emerald-700">${isTe ? "సరైనది:" : "Correct:"}</strong> ${String.fromCharCode(65 + e.ansIdx)}) ${escapeHtml(opts[e.ansIdx] || "")}</div>`
-          : "";
-        const expLine = (e.status !== "seen" && expText)
-          ? `<div class="mt-1 text-[11px] text-slate-600 leading-relaxed">${escapeHtml(expText)}</div>`
-          : "";
-        return `<div class="rounded-xl border ${borderCls} p-3">
-          <div class="flex flex-wrap items-center gap-1.5 mb-1">
-            ${badge}
-            <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-semibold text-slate-600">${escapeHtml(subj)}</span>
-            <span class="text-[10px] text-slate-400">${escapeHtml(e.edition)}</span>
-            <span class="ml-auto text-[10px] text-slate-400">${escapeHtml(e.tsLabel)}</span>
+        const title = isTe ? (s.title_te || s.title_en) : (s.title_en || s.title_te);
+        const modCount = s.moduleCount || (Array.isArray(s.audio_te) ? s.audio_te.length : 0);
+        return `<div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">${isTe ? "ఆడియో · సేవ్ చేయబడింది" : "Radio · Saved"}</span>
+            <span class="text-[10px] text-slate-400">${escapeHtml(s.tsLabel || "")}</span>
           </div>
-          <div class="text-xs sm:text-sm font-semibold text-slate-900 leading-snug">${escapeHtml(qText)}</div>
-          ${chosenLine}
-          ${expLine}
+          <div class="text-sm sm:text-base font-extrabold text-slate-900 truncate">${escapeHtml(title)}</div>
+          <div class="text-xs text-slate-500 mb-3">${modCount} ${isTe ? "మాడ్యూల్స్ · ఆఫ్‌లైన్‌లో సిద్ధం" : "modules · Ready offline"}</div>
+          <button type="button" data-openradio="${escapeHtml(s.id)}" class="w-full py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50 text-indigo-700 text-xs sm:text-sm font-bold cursor-pointer transition">${isTe ? "మళ్లీ వినండి" : "Listen Again"}</button>
         </div>`;
       }).join("");
+
+      listEl.querySelectorAll("button[data-openquiz]").forEach(btn => {
+        btn.addEventListener("click", () => openSavedQuiz(btn.getAttribute("data-openquiz")));
+      });
+      listEl.querySelectorAll("button[data-openradio]").forEach(btn => {
+        btn.addEventListener("click", () => openSavedRadio(btn.getAttribute("data-openradio")));
+      });
     }
 
     loadActivityLog();
@@ -1040,16 +1234,56 @@
       const msg = lang === "te" ? "మొత్తం యాక్టివిటీ లాగ్ క్లియర్ చేయాలా?" : "Clear all activity log entries?";
       if (!confirm(msg)) return;
       activityLog = [];
+      savedSessions = [];
       saveActivityLog();
+      saveSessionsStore();
       renderActivityLog();
     });
+    function downloadBackupData() {
+      const payload = { version: 2, exported_at: new Date().toISOString(), savedSessions, activityLog };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `appsc_group2_activity_backup_${getTodayIST()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+    document.getElementById("btnHeaderBackup")?.addEventListener("click", downloadBackupData);
     document.getElementById("btnLogExport")?.addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(activityLog, null, 2)], { type: "application/json" });
+      const payload = { version: 2, exported_at: new Date().toISOString(), savedSessions, activityLog };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `appsc_group2_activity_log_${getTodayIST()}.json`;
+      a.download = `appsc_group2_backup_${getTodayIST()}.json`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    });
+    document.getElementById("logRestoreInput")?.addEventListener("change", (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || "{}"));
+          if (Array.isArray(parsed)) {
+            activityLog = parsed;
+          } else if (parsed && typeof parsed === "object") {
+            if (Array.isArray(parsed.savedSessions)) savedSessions = parsed.savedSessions;
+            if (Array.isArray(parsed.activityLog)) activityLog = parsed.activityLog;
+          }
+          saveActivityLog();
+          saveSessionsStore();
+          renderActivityLog();
+          alert(lang === "te" ? "బ్యాకప్ విజయవంతంగా రీస్టోర్ అయింది!" : "Backup restored successfully!");
+        } catch (e) {
+          alert(lang === "te" ? "బ్యాకప్ ఫైల్ చెల్లలేదు." : "Invalid backup JSON file.");
+        }
+      };
+      reader.readAsText(file);
+      ev.target.value = "";
     });
     document.getElementById("btnAudPlay").addEventListener("click", () => {
       if ("speechSynthesis" in window && window.speechSynthesis.paused) {
@@ -1135,8 +1369,25 @@
       }
       if (changed) {
         renderDateBadge();
-        if (rebuildQuiz) buildSession(true);
+        const savedQ = upsertQuizSession(contentUpdatedDate || getTodayIST(), contentUpdatedSlot || "", BANK, "preserve");
+        upsertRadioSession(contentUpdatedDate || getTodayIST(), contentUpdatedSlot || "", AUDIO_DATA.te, AUDIO_DATA.en);
+        if (rebuildQuiz) {
+          if (savedQ && savedQ.attempted > 0 && Array.isArray(savedQ.questions) && savedQ.questions.length) {
+            BANK.length = 0;
+            savedQ.questions.forEach(q => BANK.push({ ...q }));
+            activeList = [...BANK];
+            answers = {};
+            Object.entries(savedQ.answers || {}).forEach(([k, v]) => { answers[k] = v; });
+            const firstUnans = activeList.findIndex(q => answers[q.id] === undefined);
+            currentIdx = firstUnans !== -1 ? firstUnans : 0;
+            document.getElementById("summaryPanel")?.classList.add("hidden");
+            renderAll();
+          } else {
+            buildSession(true);
+          }
+        }
         if (currentMode === "audio") renderAudioView();
+        if (currentMode === "log") renderActivityLog();
       }
       return changed;
     }
@@ -1366,6 +1617,8 @@ Format: [{"id":1,"stage":"prelims","subject":"ca","type":"PYQ","ans":0,"en":{"q"
             audio_en: newAudEn,
             daily_questions: collected
           });
+          upsertQuizSession(todayIso, slot, collected, "new");
+          upsertRadioSession(todayIso, slot, newAudTe, newAudEn);
         }
 
         showMsg(
@@ -1423,6 +1676,10 @@ Format: [{"id":1,"stage":"prelims","subject":"ca","type":"PYQ","ans":0,"en":{"q"
     // Init
     applyStaticText();
     startTimer();
+    if (!savedSessions.length) {
+      upsertQuizSession(getTodayIST(), "", BANK, "preserve");
+      upsertRadioSession(getTodayIST(), "", AUDIO_DATA.te, AUDIO_DATA.en);
+    }
     refreshLatestContent(false);
   </script>
   <script>
