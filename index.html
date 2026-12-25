@@ -88,12 +88,15 @@
     </div>
 
     <!-- Primary Mode Switcher -->
-    <div class="grid grid-cols-2 gap-2 mb-4" role="tablist">
-      <button type="button" id="btnModeQuiz" class="mode-btn active px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs sm:text-sm font-bold shadow-sm cursor-pointer">
+    <div class="grid grid-cols-3 gap-2 mb-4" role="tablist">
+      <button type="button" id="btnModeQuiz" class="mode-btn active px-2 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-[11px] sm:text-sm font-bold shadow-sm cursor-pointer">
         ✍️ 100 MCQ టెస్ట్
       </button>
-      <button type="button" id="btnModeAudio" class="mode-btn px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs sm:text-sm font-bold shadow-sm cursor-pointer">
-        🎧 ఆడియో బ్రీఫింగ్ (0.95×)
+      <button type="button" id="btnModeAudio" class="mode-btn px-2 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-[11px] sm:text-sm font-bold shadow-sm cursor-pointer">
+        🎧 ఆడియో (0.95×)
+      </button>
+      <button type="button" id="btnModeLog" class="mode-btn px-2 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-[11px] sm:text-sm font-bold shadow-sm cursor-pointer">
+        📋 యాక్టివిటీ లాగ్
       </button>
     </div>
 
@@ -223,6 +226,52 @@
           సిద్ధంగా ఉంది. "ప్లే" నొక్కి నేరుగా కాన్సెప్ట్‌లను వినండి.
         </div>
         <div id="audSegments" class="space-y-3"></div>
+      </section>
+    </div>
+
+    <!-- Activity Log View -->
+    <div id="logView" class="hidden">
+      <section class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm mb-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 id="logHeading" class="text-base sm:text-lg font-extrabold text-slate-900">📋 యాక్టివిటీ లాగ్</h2>
+            <p id="logSub" class="text-xs text-slate-500">మీరు చూసిన ప్రశ్నలు, అటెంప్ట్ చేసినవి మరియు విన్న ఆడియో బ్రీఫింగ్‌ల పూర్తి రికార్డ్.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btnLogExport" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer">⬇ Export JSON</button>
+            <button type="button" id="btnLogClear" class="px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold cursor-pointer">🗑 Clear</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-center">
+            <div id="logStatSeen" class="text-lg sm:text-xl font-extrabold text-slate-800">0</div>
+            <div id="lblLogSeen" class="text-[11px] font-semibold text-slate-500">చూసిన ప్రశ్నలు</div>
+          </div>
+          <div class="rounded-xl bg-blue-50 border border-blue-200 p-3 text-center">
+            <div id="logStatAttempted" class="text-lg sm:text-xl font-extrabold text-blue-800">0</div>
+            <div id="lblLogAttempted" class="text-[11px] font-semibold text-blue-700">అటెంప్ట్ చేసినవి</div>
+          </div>
+          <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-center">
+            <div id="logStatAcc" class="text-lg sm:text-xl font-extrabold text-emerald-800">0%</div>
+            <div id="lblLogAcc" class="text-[11px] font-semibold text-emerald-700">ఖచ్చితత్వం</div>
+          </div>
+          <div class="rounded-xl bg-indigo-50 border border-indigo-200 p-3 text-center">
+            <div id="logStatAudio" class="text-lg sm:text-xl font-extrabold text-indigo-800">0</div>
+            <div id="lblLogAudio" class="text-[11px] font-semibold text-indigo-700">విన్న ఆడియోలు</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 mb-3">
+          <button type="button" data-logfilter="all" class="log-filter-btn px-3 py-1 rounded-full text-xs font-bold border bg-blue-700 text-white border-blue-700 cursor-pointer">అన్నీ</button>
+          <button type="button" data-logfilter="attempted" class="log-filter-btn px-3 py-1 rounded-full text-xs font-semibold border bg-white text-slate-700 border-slate-300 cursor-pointer">అటెంప్ట్</button>
+          <button type="button" data-logfilter="wrong" class="log-filter-btn px-3 py-1 rounded-full text-xs font-semibold border bg-white text-slate-700 border-slate-300 cursor-pointer">తప్పులు</button>
+          <button type="button" data-logfilter="seen" class="log-filter-btn px-3 py-1 rounded-full text-xs font-semibold border bg-white text-slate-700 border-slate-300 cursor-pointer">చూసినవి</button>
+          <button type="button" data-logfilter="audio" class="log-filter-btn px-3 py-1 rounded-full text-xs font-semibold border bg-white text-slate-700 border-slate-300 cursor-pointer">ఆడియో</button>
+          <input type="text" id="logSearchInput" placeholder="వెతకండి..." class="ml-auto w-full sm:w-48 mt-1 sm:mt-0 rounded-lg border border-slate-300 px-2.5 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div id="logList" class="space-y-2.5 max-h-[60vh] overflow-y-auto pr-1"></div>
       </section>
     </div>
   </div>
@@ -505,10 +554,243 @@
       }).join("");
     }
 
+
+    // === Activity Log (Questions Seen, Attempted & Audio Briefings) ===
+    const ACTIVITY_LOG_KEY = "appsc_g2_activity_log_v1";
+    let activityLog = [];
+    let currentLogFilter = "all";
+
+    function loadActivityLog() {
+      try {
+        const raw = localStorage.getItem(ACTIVITY_LOG_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        activityLog = Array.isArray(parsed) ? parsed : [];
+      } catch (e) { activityLog = []; }
+    }
+
+    function saveActivityLog() {
+      try {
+        if (activityLog.length > 1500) activityLog = activityLog.slice(0, 1500);
+        localStorage.setItem(ACTIVITY_LOG_KEY, JSON.stringify(activityLog));
+      } catch (e) {}
+    }
+
+    function getIstStamp() {
+      const d = new Date(Date.now() + 5.5 * 3600 * 1000);
+      const dd = String(d.getUTCDate()).padStart(2, "0");
+      const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+      const yy = d.getUTCFullYear();
+      const hh = String(d.getUTCHours()).padStart(2, "0");
+      const mi = String(d.getUTCMinutes()).padStart(2, "0");
+      return `${dd}-${mm}-${yy} ${hh}:${mi} IST`;
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, ch => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[ch]));
+    }
+
+    function logQuestionSeen(item) {
+      if (!item || item.id == null) return;
+      const edition = `${contentUpdatedDate || getTodayIST()}${contentUpdatedSlot ? " " + contentUpdatedSlot : ""}`;
+      // Update existing seen-only entry for same question/edition or avoid immediate duplicate
+      const existingIdx = activityLog.findIndex(e => e.kind === "question" && e.qId === item.id && e.edition === edition && e.status === "seen");
+      if (existingIdx !== -1) return;
+      const alreadyAttempted = activityLog.findIndex(e => e.kind === "question" && e.qId === item.id && e.edition === edition && e.status !== "seen");
+      if (alreadyAttempted !== -1) return;
+      activityLog.unshift({
+        uid: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        kind: "question",
+        qId: item.id,
+        edition,
+        stage: item.stage || "",
+        subject: item.subject || "",
+        status: "seen",
+        q_en: item.en?.q || "",
+        q_te: item.te?.q || "",
+        chosenIdx: null,
+        ansIdx: item.ans,
+        options_en: item.en?.options || [],
+        options_te: item.te?.options || [],
+        exp_en: item.en?.exp || "",
+        exp_te: item.te?.exp || "",
+        ts: Date.now(),
+        tsLabel: getIstStamp()
+      });
+      saveActivityLog();
+    }
+
+    function logQuestionAttempt(item, chosenIdx) {
+      if (!item || item.id == null) return;
+      const edition = `${contentUpdatedDate || getTodayIST()}${contentUpdatedSlot ? " " + contentUpdatedSlot : ""}`;
+      const ok = chosenIdx === item.ans;
+      const status = ok ? "correct" : "wrong";
+      // Upgrade existing seen entry if present
+      const existingIdx = activityLog.findIndex(e => e.kind === "question" && e.qId === item.id && e.edition === edition);
+      const entry = {
+        uid: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        kind: "question",
+        qId: item.id,
+        edition,
+        stage: item.stage || "",
+        subject: item.subject || "",
+        status,
+        q_en: item.en?.q || "",
+        q_te: item.te?.q || "",
+        chosenIdx,
+        ansIdx: item.ans,
+        options_en: item.en?.options || [],
+        options_te: item.te?.options || [],
+        exp_en: item.en?.exp || "",
+        exp_te: item.te?.exp || "",
+        delta: ok ? "+1.00" : "-0.33",
+        ts: Date.now(),
+        tsLabel: getIstStamp()
+      };
+      if (existingIdx !== -1) {
+        activityLog.splice(existingIdx, 1);
+      }
+      activityLog.unshift(entry);
+      saveActivityLog();
+    }
+
+    function logAudioEvent(title, langCode, rate, status) {
+      const edition = `${contentUpdatedDate || getTodayIST()}${contentUpdatedSlot ? " " + contentUpdatedSlot : ""}`;
+      activityLog.unshift({
+        uid: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        kind: "audio",
+        edition,
+        title: title || "Audio Briefing",
+        lang: langCode,
+        rate: Number(rate || 0.95).toFixed(2),
+        status, // "started" | "completed"
+        ts: Date.now(),
+        tsLabel: getIstStamp()
+      });
+      saveActivityLog();
+      if (currentMode === "log") renderActivityLog();
+    }
+
+    function renderActivityLog() {
+      const isTe = lang === "te";
+      const t = UI[lang];
+      const heading = document.getElementById("logHeading");
+      const sub = document.getElementById("logSub");
+      if (heading) heading.textContent = isTe ? "📋 యాక్టివిటీ లాగ్" : "📋 Activity Log";
+      if (sub) sub.textContent = isTe
+        ? "మీరు చూసిన ప్రశ్నలు, అటెంప్ట్ చేసినవి మరియు విన్న ఆడియో బ్రీఫింగ్‌ల పూర్తి రికార్డ్."
+        : "Complete history of every question seen, attempted, and audio briefing played.";
+      document.getElementById("lblLogSeen").textContent = isTe ? "చూసిన ప్రశ్నలు" : "Seen MCQs";
+      document.getElementById("lblLogAttempted").textContent = isTe ? "అటెంప్ట్ చేసినవి" : "Attempted";
+      document.getElementById("lblLogAcc").textContent = isTe ? "ఖచ్చితత్వం" : "Accuracy";
+      document.getElementById("lblLogAudio").textContent = isTe ? "విన్న ఆడియోలు" : "Audio Plays";
+      document.getElementById("btnLogClear").textContent = isTe ? "🗑 క్లియర్" : "🗑 Clear";
+      const sInput = document.getElementById("logSearchInput");
+      if (sInput) sInput.placeholder = isTe ? "ప్రశ్న లేదా ఆడియో వెతకండి..." : "Search question or audio...";
+
+      const filterLabels = isTe
+        ? { all: "అన్నీ", attempted: "అటెంప్ట్", wrong: "తప్పులు", seen: "చూసినవి", audio: "ఆడియో" }
+        : { all: "All", attempted: "Attempted", wrong: "Wrong", seen: "Seen", audio: "Audio" };
+      document.querySelectorAll(".log-filter-btn").forEach(b => {
+        const f = b.getAttribute("data-logfilter");
+        b.textContent = filterLabels[f] || f;
+        if (f === currentLogFilter) {
+          b.className = "log-filter-btn px-3 py-1 rounded-full text-xs font-bold border bg-blue-700 text-white border-blue-700 cursor-pointer";
+        } else {
+          b.className = "log-filter-btn px-3 py-1 rounded-full text-xs font-semibold border bg-white text-slate-700 border-slate-300 cursor-pointer";
+        }
+      });
+
+      const qEntries = activityLog.filter(e => e.kind === "question");
+      const attemptedEntries = qEntries.filter(e => e.status === "correct" || e.status === "wrong");
+      const correctCount = attemptedEntries.filter(e => e.status === "correct").length;
+      const audioCount = activityLog.filter(e => e.kind === "audio").length;
+      const acc = attemptedEntries.length ? Math.round((correctCount / attemptedEntries.length) * 100) : 0;
+
+      document.getElementById("logStatSeen").textContent = String(qEntries.length);
+      document.getElementById("logStatAttempted").textContent = String(attemptedEntries.length);
+      document.getElementById("logStatAcc").textContent = `${acc}%`;
+      document.getElementById("logStatAudio").textContent = String(audioCount);
+
+      const query = (sInput?.value || "").trim().toLowerCase();
+      const filtered = activityLog.filter(e => {
+        if (currentLogFilter === "attempted" && !(e.kind === "question" && (e.status === "correct" || e.status === "wrong"))) return false;
+        if (currentLogFilter === "wrong" && !(e.kind === "question" && e.status === "wrong")) return false;
+        if (currentLogFilter === "seen" && !(e.kind === "question" && e.status === "seen")) return false;
+        if (currentLogFilter === "audio" && e.kind !== "audio") return false;
+        if (query) {
+          const hay = e.kind === "audio"
+            ? `${e.title} ${e.edition} ${e.status}`.toLowerCase()
+            : `${e.q_en} ${e.q_te} ${e.subject} ${e.edition}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+
+      const listEl = document.getElementById("logList");
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="text-center text-xs sm:text-sm text-slate-500 py-8 bg-slate-50 rounded-xl border border-dashed border-slate-300">${
+          isTe ? "ఈ ఫిల్టర్‌లో ఇంకా ఎలాంటి యాక్టివిటీ లేదు." : "No activity recorded under this filter yet."
+        }</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.slice(0, 200).map(e => {
+        if (e.kind === "audio") {
+          const done = e.status === "completed";
+          const badge = done
+            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">${isTe ? "✔ పూర్తయింది" : "✔ Completed"}</span>`
+            : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800">${isTe ? "🎧 విన్నారు" : "🎧 Played"}</span>`;
+          return `<div class="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3">
+            <div class="flex flex-wrap items-center gap-1.5 mb-1">
+              ${badge}
+              <span class="text-[10px] font-semibold text-slate-500">${e.lang === "te" ? "తెలుగు" : "English"} • ${e.rate}×</span>
+              <span class="ml-auto text-[10px] text-slate-400">${escapeHtml(e.tsLabel)}</span>
+            </div>
+            <div class="text-xs sm:text-sm font-bold text-slate-800">${escapeHtml(e.title)}</div>
+          </div>`;
+        }
+        const qText = isTe ? (e.q_te || e.q_en) : (e.q_en || e.q_te);
+        const opts = isTe ? (e.options_te || e.options_en) : (e.options_en || e.options_te);
+        const expText = isTe ? (e.exp_te || e.exp_en) : (e.exp_en || e.exp_te);
+        let badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">${isTe ? "👁 చూసినది" : "👁 Seen"}</span>`;
+        let borderCls = "border-slate-200 bg-white";
+        if (e.status === "correct") {
+          badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">✅ +1.00</span>`;
+          borderCls = "border-emerald-200 bg-emerald-50/30";
+        } else if (e.status === "wrong") {
+          badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800">❌ -0.33</span>`;
+          borderCls = "border-red-200 bg-red-50/30";
+        }
+        const subj = t.subjects[e.subject] || e.subject;
+        const chosenLine = (e.status !== "seen" && e.chosenIdx != null)
+          ? `<div class="mt-1.5 text-[11px] text-slate-600"><strong>${isTe ? "మీ జవాబు:" : "Your answer:"}</strong> ${String.fromCharCode(65 + e.chosenIdx)}) ${escapeHtml(opts[e.chosenIdx] || "")} &nbsp;|&nbsp; <strong class="text-emerald-700">${isTe ? "సరైనది:" : "Correct:"}</strong> ${String.fromCharCode(65 + e.ansIdx)}) ${escapeHtml(opts[e.ansIdx] || "")}</div>`
+          : "";
+        const expLine = (e.status !== "seen" && expText)
+          ? `<div class="mt-1 text-[11px] text-slate-600 leading-relaxed">${escapeHtml(expText)}</div>`
+          : "";
+        return `<div class="rounded-xl border ${borderCls} p-3">
+          <div class="flex flex-wrap items-center gap-1.5 mb-1">
+            ${badge}
+            <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-semibold text-slate-600">${escapeHtml(subj)}</span>
+            <span class="text-[10px] text-slate-400">${escapeHtml(e.edition)}</span>
+            <span class="ml-auto text-[10px] text-slate-400">${escapeHtml(e.tsLabel)}</span>
+          </div>
+          <div class="text-xs sm:text-sm font-semibold text-slate-900 leading-snug">${escapeHtml(qText)}</div>
+          ${chosenLine}
+          ${expLine}
+        </div>`;
+      }).join("");
+    }
+
+    loadActivityLog();
+
     function renderQuestion() {
       const t = UI[lang];
       const item = activeList[currentIdx];
       if (!item) return;
+      logQuestionSeen(item);
       const content = item[lang];
       const chosen = answers[item.id];
       const answered = chosen !== undefined;
@@ -533,7 +815,9 @@
       optWrap.querySelectorAll("button[data-opt]").forEach(btn => {
         btn.addEventListener("click", () => {
           if (answers[item.id] !== undefined) return;
-          answers[item.id] = Number(btn.getAttribute("data-opt"));
+          const chosenOpt = Number(btn.getAttribute("data-opt"));
+          answers[item.id] = chosenOpt;
+          logQuestionAttempt(item, chosenOpt);
           renderAll();
         });
       });
@@ -662,7 +946,8 @@
     function renderAudioView() {
       const isTe = lang === "te";
       document.getElementById("btnModeQuiz").textContent = isTe ? "✍️ 100 MCQ టెస్ట్" : "✍️ 100 MCQ Test";
-      document.getElementById("btnModeAudio").textContent = isTe ? "🎧 ఆడియో బ్రీఫింగ్ (0.95×)" : "🎧 Audio Briefing (0.95×)";
+      document.getElementById("btnModeAudio").textContent = isTe ? "🎧 ఆడియో (0.95×)" : "🎧 Audio (0.95×)";
+      const _ml = document.getElementById("btnModeLog"); if (_ml) _ml.textContent = isTe ? "📋 యాక్టివిటీ లాగ్" : "📋 Activity Log";
       document.getElementById("audTitle").textContent = isTe
         ? "ఆడియో బ్రీఫింగ్ (నేరుగా కాన్సెప్ట్‌లతో ప్రారంభం)"
         : "Audio Briefing (Starts Directly with Concepts)";
@@ -716,8 +1001,9 @@
       if (match) { u.voice = match; u.lang = match.lang; }
       else { u.lang = lang === "te" ? "te-IN" : "en-IN"; }
       u.rate = parseFloat(document.getElementById("audRate").value) || 0.95;
+      logAudioEvent(list[i].title, lang, u.rate, "started");
       document.getElementById("audStatus").textContent = `${list[i].title} (${u.rate.toFixed(2)}×)`;
-      u.onend = () => { if (audPlaying) speakAud(i + 1); };
+      u.onend = () => { logAudioEvent(list[i].title, lang, u.rate, "completed"); if (audPlaying) speakAud(i + 1); };
       u.onerror = () => {
         audPlaying = false;
         highlightAud(-1);
@@ -728,21 +1014,42 @@
       window.speechSynthesis.speak(u);
     }
 
-    document.getElementById("btnModeQuiz").addEventListener("click", () => {
-      currentMode = "quiz";
-      document.getElementById("btnModeQuiz").classList.add("active");
-      document.getElementById("btnModeAudio").classList.remove("active");
-      document.getElementById("quizView").classList.remove("hidden");
-      document.getElementById("audioView").classList.add("hidden");
-      stopAud();
+    function switchMode(mode) {
+      currentMode = mode;
+      document.getElementById("btnModeQuiz").classList.toggle("active", mode === "quiz");
+      document.getElementById("btnModeAudio").classList.toggle("active", mode === "audio");
+      document.getElementById("btnModeLog").classList.toggle("active", mode === "log");
+      document.getElementById("quizView").classList.toggle("hidden", mode !== "quiz");
+      document.getElementById("audioView").classList.toggle("hidden", mode !== "audio");
+      document.getElementById("logView").classList.toggle("hidden", mode !== "log");
+      if (mode !== "audio") stopAud();
+      if (mode === "audio") renderAudioView();
+      if (mode === "log") renderActivityLog();
+    }
+    document.getElementById("btnModeQuiz").addEventListener("click", () => switchMode("quiz"));
+    document.getElementById("btnModeAudio").addEventListener("click", () => switchMode("audio"));
+    document.getElementById("btnModeLog").addEventListener("click", () => switchMode("log"));
+    document.querySelectorAll(".log-filter-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentLogFilter = btn.getAttribute("data-logfilter") || "all";
+        renderActivityLog();
+      });
     });
-    document.getElementById("btnModeAudio").addEventListener("click", () => {
-      currentMode = "audio";
-      document.getElementById("btnModeAudio").classList.add("active");
-      document.getElementById("btnModeQuiz").classList.remove("active");
-      document.getElementById("audioView").classList.remove("hidden");
-      document.getElementById("quizView").classList.add("hidden");
-      renderAudioView();
+    document.getElementById("logSearchInput")?.addEventListener("input", renderActivityLog);
+    document.getElementById("btnLogClear")?.addEventListener("click", () => {
+      const msg = lang === "te" ? "మొత్తం యాక్టివిటీ లాగ్ క్లియర్ చేయాలా?" : "Clear all activity log entries?";
+      if (!confirm(msg)) return;
+      activityLog = [];
+      saveActivityLog();
+      renderActivityLog();
+    });
+    document.getElementById("btnLogExport")?.addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(activityLog, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `appsc_group2_activity_log_${getTodayIST()}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
     });
     document.getElementById("btnAudPlay").addEventListener("click", () => {
       if ("speechSynthesis" in window && window.speechSynthesis.paused) {
@@ -766,6 +1073,7 @@
       _origApply();
       if (audPlaying) stopAud();
       renderAudioView();
+      if (currentMode === "log") renderActivityLog();
     };
 
     const CACHE_CONTENT_KEY = "appsc_g2_cached_content_v1";
